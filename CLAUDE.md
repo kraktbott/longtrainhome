@@ -82,7 +82,9 @@ npm run build      Production build
 npm run check      Types, lint, unit tests, and build. Must pass before every merge
 npm run e2e        Playwright browser tests
 npm run sim        Economy report across player bots
-npm run shots      Screenshots of key game states into .shots/ (not committed)
+npm run shots      Screenshots of key game states into .shots/ (not committed). Add `-- drag` to take only some
+npm run playthrough  Plays from an empty save to the end of the region in a real browser, in about a minute
+npm run frame      Script time per frame with a full train
 ```
 
 ## Environment: Claude Code cloud session

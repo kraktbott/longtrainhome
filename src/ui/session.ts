@@ -119,7 +119,8 @@ export class Session {
       if (e.key === this.key && !document.hidden) this.setUi({ elsewhere: true, drag: null });
     });
     window.addEventListener('pointermove', (e) => this.pointerMove(e));
-    window.addEventListener('pointerup', () => this.pointerUp());
+    window.addEventListener('pointerup', (e) => this.pointerUp(e));
+    window.addEventListener('resize', () => this.cancelDrag());
     window.addEventListener('pointercancel', () => this.cancelDrag());
     this.setUi({ pictures: await this.scene.pictures() });
   }
@@ -254,7 +255,7 @@ export class Session {
           break;
         }
         case 'goal':
-          this.toast('You reached the end of the Meadow Line', 'The next region isn’t built yet. This train keeps rolling for as long as you like.', 20);
+          this.toast('You reached the end of the Meadow Line', 'The next region isn’t built yet. Keep rolling as long as you like.', 10);
           break;
       }
     }
@@ -324,6 +325,7 @@ export class Session {
     const saved = load(window.localStorage, this.key);
     if (saved.status === 'loaded' && saved.state.lastSeen > this.game.lastSeen) {
       this.setGame(saved.state);
+      this.scene.panelOpen = false;
       this.setUi({ selected: null, elsewhere: false });
       this.showTrain();
     }
@@ -349,6 +351,7 @@ export class Session {
 
   replaceGame(game: GameState): void {
     this.setGame(game);
+    this.scene.panelOpen = false;
     this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null });
     this.showTrain();
     this.save();
@@ -437,7 +440,9 @@ export class Session {
     this.showTrain();
   }
 
-  private pointerUp(): void {
+  private pointerUp(event: PointerEvent): void {
+    // Letting go outside the window means "never mind".
+    if (event.clientX < 0 || event.clientY < 0 || event.clientX > window.innerWidth || event.clientY > window.innerHeight) this.cancelDrag();
     this.pressed = null;
     const { drag } = this.ui;
     if (!drag) return;
@@ -461,7 +466,8 @@ export class Session {
   // ---------- Shortcuts used by buttons and keys ----------
 
   select(id: number | null): void {
-    this.setUi({ selected: id });
+    this.scene.panelOpen = id !== null && findCar(this.game, id) !== null;
+    this.setUi({ selected: id, hovered: null });
     const index = this.game.train.findIndex((c) => c.id === id);
     if (index >= 0) this.scene.reveal(index);
   }
@@ -472,7 +478,10 @@ export class Session {
     if (train.length === 0) return;
     const now = train.findIndex((c) => c.id === this.ui.selected);
     const next = train[now < 0 ? 0 : Math.max(0, Math.min(train.length - 1, now + offset))];
-    if (next) this.select(next.id);
+    if (!next) return;
+    this.select(next.id);
+    // Keep keyboard focus on the car the keys now act on.
+    document.querySelector<HTMLElement>(`[data-testid=car][data-id="${next.id}"]`)?.focus({ preventScroll: true });
   }
 
   nudge(offset: 1 | -1): void {

@@ -2,6 +2,11 @@
 
 Newest first.
 
+- **2026-12-31. Flattened car earnings (Observatory 45,000 to 2,300, and the others in step).** The review found one car earned 74% of the income, so arranging the rest didn't matter. Now 6–7 types each earn 3% or more, with layout worth 1.68×. The simulator checks this.
+- **2026-12-31. Region toll cut from 1B to 100M** to match the new earnings.
+- **2026-12-31. The first two trips last 1 and 2 minutes.** Until the Greenhouse arrives, order has no effect at all. The first neighbor bonus now comes at about 3 minutes instead of 5.
+- **2026-12-31. The best drop slot is not highlighted.** Every slot shows its number, but picking is left to the player.
+- **2026-12-31. A long train uses the right side of the window until the car panel opens.** Edge buttons say how many cars are out of view.
 - **2026-12-31. Car color shows the car's type, and the roofline shows which car it is.** Came with Connor's sleeker art direction. It also makes neighbor rules readable at a glance. Milestone 2 paints must keep the type visible.
 - **2026-12-31. One typeface, Figtree, for everything.** The storybook serif clashed with the sleek direction.
 - **2026-12-31. The engine faces right and the train grows to the left.** The car panel opens over empty track ahead of the engine instead of covering cars.

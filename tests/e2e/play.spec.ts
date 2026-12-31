@@ -43,6 +43,29 @@ test('Escape cancels a drag', async ({ page }) => {
   expect(await order(page)).toEqual(before);
 });
 
+test('letting go outside the window, or resizing, cancels a drag', async ({ page }) => {
+  await open(page, true);
+  await tool(page, 'Five cars');
+  const before = await order(page);
+  await drag(page, cars(page).nth(1), { x: -40, y: 200 });
+  await expect(page.getByTestId('drop-label')).toHaveCount(0);
+  expect(await order(page)).toEqual(before);
+  await drag(page, cars(page).nth(1), await center(cars(page).nth(3)), false);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect(page.getByTestId('drop-label')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await order(page)).toEqual(before);
+});
+
+test('a long train says how many cars are out of view', async ({ page }) => {
+  await open(page, true);
+  await tool(page, 'Twenty slots');
+  const more = page.getByRole('button', { name: /more cars toward the back/ });
+  await expect(more).toBeVisible();
+  await page.getByRole('button', { name: 'Whole train' }).click();
+  await expect(more).toBeHidden();
+});
+
 test('storing, then swapping back onto a full train', async ({ page }) => {
   await open(page, true);
   await tool(page, 'All ten, to arrange');

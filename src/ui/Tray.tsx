@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
 import { TUNING } from '../content/tuning';
 import { slotCost } from '../core/economy';
-import { formatCost, formatPercent, formatRate } from '../core/format';
-import { isFull, isUnlocked, ownedCount, priceOf } from '../core/game';
+import { formatCost, formatDelta, formatPercent, formatRate } from '../core/format';
+import { isFull, isUnlocked, ownedCount, previewStore, priceOf } from '../core/game';
 import { BookIcon, BuildIcon, CoinIcon, LockIcon, StorageIcon, TypeTag, UndoIcon } from './icons';
 import { session, useGame, type Panel } from './session';
 
@@ -12,9 +12,10 @@ function Build() {
   const open = CARS.filter((c) => isUnlocked(game, c.kind));
   const soon = CARS.filter((c) => !isUnlocked(game, c.kind)).slice(0, 2);
   const slot = slotCost(game.slots);
+  const full = isFull(game);
   return (
     <div className="cards" data-testid="build">
-      {game.slots < TUNING.maxSlots && (
+      {game.slots < TUNING.maxSlots ? (
         <div className={`card slot-card ${isFull(game) ? 'wanted' : ''}`}>
           <div className="slot-art" aria-hidden="true">+</div>
           <h3>Extra slot</h3>
@@ -23,6 +24,12 @@ function Build() {
             <span className="num"><CoinIcon size={13} />{formatCost(slot)}</span>
           </button>
         </div>
+      ) : (
+        <div className="card slot-card">
+          <div className="slot-art num" aria-hidden="true">{game.slots}</div>
+          <h3>Slots</h3>
+          <p className="own">As long as trains get here</p>
+        </div>
       )}
       {open.map((car) => {
         const price = priceOf(game, car.kind);
@@ -30,13 +37,14 @@ function Build() {
         const affordable = game.coins >= price;
         return (
           <div
-            key={car.kind} className={`card ${affordable ? 'ready' : ''} ${owned ? '' : 'new'}`} data-kind={car.kind}
+            key={car.kind} className={`card ${affordable ? 'ready' : ''} ${owned || !car.base ? '' : 'new'}`} data-kind={car.kind}
             title={car.blurb} onPointerDown={(e) => session.press({ buy: car.kind }, e)}
           >
             <img src={ui.pictures[car.kind]} alt="" draggable={false} />
             <h3>{car.name}</h3>
             <TypeTag type={car.type} />
-            <p className="own">{car.base ? `${formatRate(car.base)}/s` : 'No coins'}{owned ? ` · own ${owned}` : ''}</p>
+            <p className="own">{car.base ? `from ${formatRate(car.base)}/s` : 'Not needed yet'}</p>
+            <p className={`own ${full ? 'full' : ''}`}>{full ? 'Goes to storage' : owned ? `You have ${owned}` : 'New'}</p>
             <button
               className="buy" disabled={!affordable} aria-label={`Buy ${session.describePrice(car.kind)}`}
               onClick={() => { if (!session.wasDrag()) session.dispatch({ type: 'buy', kind: car.kind }); }}
@@ -132,7 +140,7 @@ export function Tray() {
     const fromTrain = 'id' in drag.source && game.train.some((c) => c.id === drag.car.id);
     return (
       <div className={`drop-area ${drag.over === null ? 'over' : ''}`} data-testid="drop-area">
-        {fromTrain ? 'Drop here to put it in storage' : 'Drop here to cancel'}
+        {fromTrain ? `Drop here to put it in storage (${formatDelta(previewStore(game, drag.car.id))})` : 'Drop here to cancel'}
       </div>
     );
   }
@@ -154,7 +162,7 @@ export function Tray() {
           </button>
         ))}
         <span className="gap" />
-        <button className="tab panel" disabled={game.history.length === 0} onClick={() => session.undo()}><UndoIcon />Undo</button>
+        <button className="tab panel" disabled={game.history.length === 0} onClick={() => session.undo()}><UndoIcon />Undo move</button>
         <button className="tab panel square" aria-label="Zoom out" onClick={() => session.zoomBy(0.8)}>−</button>
         <button className="tab panel square" aria-label="Zoom in" onClick={() => session.zoomBy(1.25)}>+</button>
         <button className="tab panel" aria-pressed={ui.showingAll} onClick={() => session.toggleAll()}>Whole train</button>

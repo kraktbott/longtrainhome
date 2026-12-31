@@ -39,7 +39,7 @@ const problems: string[] = [];
 const pad = (v: string | number, n: number) => String(v).padStart(n);
 
 console.log('Region 1, every trip Gentle. Medians of 3 seeds. Milestone 1 rules only: no encounters, finds, or charm yet.\n* = one sitting with no time away\n');
-console.log('style       session  sessions  minutes  layout value  longest wait      train  coins/s at end');
+console.log('style       session  sessions  minutes  layout value  longest wait      train  types that matter  coins/s at end');
 const all: Record<string, Report[]> = {};
 plans.forEach((plan, i) => {
   const runs = results[i] ?? [];
@@ -49,7 +49,7 @@ plans.forEach((plan, i) => {
   console.log(
     label(plan).padEnd(11), pad(`${plan.sessionMinutes}m`, 7), pad(mid((r) => r.sessions), 9), pad(mid((r) => r.minutes).toFixed(0), 8),
     pad(`${mid((r) => r.layoutValue).toFixed(2)}x`, 13), pad(`${slowest.longestWait}s at ${slowest.longestWaitAt.toFixed(0)}m`, 13),
-    pad(mid((r) => r.state.train.length), 10), pad(formatNumber(mid((r) => r.state.stats.bestRate)), 15),
+    pad(mid((r) => r.state.train.length), 10), pad(mid((r) => r.typesThatMatter), 19), pad(formatNumber(mid((r) => r.state.stats.bestRate)), 15),
   );
   if (runs.some((r) => !r.finished)) problems.push(`${label(plan)} did not finish region 1`);
   const sessions = mid((r) => r.sessions);
@@ -66,6 +66,7 @@ for (const car of CARS.filter((c) => c.base > 0)) {
 const strong = all.optimizer ?? [];
 const value = median(strong.map((r) => r.layoutValue));
 if (value < 1.4 || value > 1.8) problems.push(`strong layout is worth ${value.toFixed(2)}x (target 1.4-1.8x)`);
+if (median(strong.map((r) => r.typesThatMatter)) < 6) problems.push('fewer than 6 car types matter in the strongest train');
 for (const run of strong) {
   const missing = CARS.filter((c) => c.base > 0 && !run.state.train.some((t) => t.kind === c.kind));
   if (missing.length > 0) problems.push(`strongest train leaves out ${missing.map((c) => c.name).join(', ')}`);

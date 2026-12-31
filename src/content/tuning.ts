@@ -22,12 +22,14 @@ export const TUNING = {
   awayPanelSeconds: 60,
 
   tripSeconds: 180,
+  /** The first trips are short, so neighbors start to matter early. */
+  firstTripsSeconds: [60, 120] as readonly number[],
   gentleCargoSeconds: 60,
   /** The first trip is offered after this long, or as soon as two cars are owned. */
   firstTripSeconds: 120,
 
   regionGoalStops: 30,
-  regionGoalCoins: 1_000_000_000,
+  regionGoalCoins: 100_000_000,
 
   undoLimit: 20,
 } as const;

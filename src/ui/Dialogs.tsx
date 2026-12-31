@@ -139,7 +139,7 @@ const HINTS: Record<Hint, string> = {
   'first-upgrade': 'Click the Tea Car to upgrade it.',
   'second-car': 'You can afford the Sleeper now.',
   'first-trip': 'Set off when you’re ready. New cars wait at the stops.',
-  travelling: 'You can build and upgrade the whole way there.',
+  travelling: 'Cars affect the ones beside them. Food likes Nature, and there’s a Greenhouse at the next stop.',
   'first-neighbors': 'Food and Nature help each other. Drag a car to put them side by side.',
   'first-slot': 'The train is full. You can buy another slot in Build.',
 };

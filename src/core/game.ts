@@ -110,6 +110,9 @@ export function canStartTrip(state: GameState): boolean {
     || state.stats.activeSeconds >= TUNING.firstTripSeconds;
 }
 
+/** Length of the trip that is running or comes next. */
+export const tripLength = (state: GameState): number => TUNING.firstTripsSeconds[state.stops] ?? TUNING.tripSeconds;
+
 export const cargoNow = (state: GameState): number => rateOf(state) * TUNING.gentleCargoSeconds;
 
 // ---------- Arranging ----------
@@ -381,7 +384,7 @@ export function tick(state: GameState, seconds: number, now: number): Result {
   next = { ...next, lastSeen: now, stats: { ...next.stats, activeSeconds: next.stats.activeSeconds + seconds } };
   if (next.tripElapsed !== null) {
     next = { ...next, tripElapsed: next.tripElapsed + seconds };
-    if ((next.tripElapsed ?? 0) >= TUNING.tripSeconds) {
+    if ((next.tripElapsed ?? 0) >= tripLength(next)) {
       const arrived = arrive(next);
       next = arrived.state;
       events.push(...arrived.events);

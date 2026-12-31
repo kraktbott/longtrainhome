@@ -297,6 +297,15 @@ const observatory: Painter = (body, colors) => {
   }];
 };
 
+/** Cars of one type stay in one color family, but no two are the same shade. */
+const SHADE: Partial<Record<CarKind, Shell>> = {
+  bakery: { light: 0xf1d6a6, dark: 0xcfa05c, deep: 0x8d6530 },
+  library: { light: 0x8495c4, dark: 0x465488, deep: 0x323d68 },
+  observatory: { light: 0xb2a8dc, dark: 0x6d62a4, deep: 0x453d74 },
+  aquarium: { light: 0xa3cdca, dark: 0x4f8b8c, deep: 0x326264 },
+  workshop: { light: 0xc79ac0, dark: 0x855a86, deep: 0x583a5b },
+};
+
 const PAINTERS: Record<CarKind, Painter> = {
   tea, sleeper, greenhouse, bakery, guard, library, music, workshop, aquarium, observatory,
 };
@@ -317,7 +326,7 @@ export function createCar(kind: CarKind, phase = 0): CarView {
   const spin = wheels(root, [-44, -24, 24, 44]);
   const body = root.addChild(new Container());
   skirt(body, CAR_WIDTH);
-  const motions = PAINTERS[kind](body, SHELL[CAR[kind].type]);
+  const motions = PAINTERS[kind](body, SHADE[kind] ?? SHELL[CAR[kind].type]);
   const animate = (time: number, roll: number) => {
     spin(roll);
     for (const m of motions) m(time + phase);

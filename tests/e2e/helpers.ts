@@ -16,7 +16,8 @@ export const REAL_KEY = 'long-train-home.save';
 
 export async function open(page: Page, dev = false): Promise<void> {
   await page.goto(`./?quality=low${dev ? '&dev=1' : ''}`);
-  await expect(page.locator('#stage canvas')).toBeVisible();
+  // Shared CI machines draw in software, so starting several games at once can be slow.
+  await expect(page.locator('#stage canvas')).toBeVisible({ timeout: 20_000 });
 }
 
 export const tool = (page: Page, name: string) => page.getByTestId('dev').getByRole('button', { name, exact: true }).click();

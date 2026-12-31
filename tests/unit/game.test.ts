@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { CarKind } from '../../src/content/cars';
 import { suggest } from '../../src/core/advice';
 import {
-  act, applyAway, canStartTrip, newGame, previewPlacements, previewStore, previewUpgrade, rateOf, tick,
+  act, applyAway, canStartTrip, newGame, previewPlacements, previewStore, previewUpgrade, rateOf, tick, tripLength,
   type Action, type GameState,
 } from '../../src/core/game';
 
@@ -144,15 +144,18 @@ describe('trips', () => {
     expect(canStartTrip(build(['tea', 'sleeper'], { stops: 0 }))).toBe(true);
     expect(canStartTrip(rich())).toBe(false);
   });
-  test('arrive after three minutes with a minute of earnings and new cars', () => {
+  test('the first two trips are shorter', () => {
+    expect([0, 1, 2, 9].map((stops) => tripLength(rich({ stops })))).toEqual([60, 120, 180, 180]);
+  });
+  test('arrive on time with a minute of earnings and new cars', () => {
     let s = act(build(['tea', 'sleeper'], { stops: 0 }), { type: 'startTrip' }).state;
     const coins = s.coins;
-    s = tick(s, 179, 1).state;
+    s = tick(s, 59, 1).state;
     expect(s.stops).toBe(0);
     const { state, events } = tick(s, 1, 2);
     expect(state).toMatchObject({ stops: 1, tripElapsed: null });
     expect(events).toEqual([{ type: 'arrived', stop: 1, cargo: rateOf(s) * 60, unlocked: ['greenhouse'] }]);
-    expect(state.coins).toBeCloseTo(coins + rateOf(s) * 240);
+    expect(state.coins).toBeCloseTo(coins + rateOf(s) * 120);
   });
   test('only one trip at a time', () => {
     const s = act(build(['tea']), { type: 'startTrip' }).state;

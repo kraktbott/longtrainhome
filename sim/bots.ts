@@ -28,6 +28,8 @@ export interface Report {
   readonly longestWait: number;
   readonly longestWaitAt: number;
   readonly layoutValue: number;
+  /** Car types that each earn at least 3% of the whole. If this is low, most of the layout doesn't matter. */
+  readonly typesThatMatter: number;
   readonly state: GameState;
 }
 
@@ -198,9 +200,12 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
     }
   }
   const report = trainReport(state.train);
+  const share = new Map<CarKind, number>();
+  state.train.forEach((c, i) => share.set(c.kind, (share.get(c.kind) ?? 0) + (report.cars[i]?.earnings ?? 0) / report.total));
   return {
     plan, finished: finished(), minutes: minutes(), sessions, firstBought, longestWait, longestWaitAt,
     layoutValue: report.total / report.totalWithoutNeighbors, state,
+    typesThatMatter: [...share.values()].filter((v) => v >= 0.03).length,
   };
 }
 
