@@ -66,7 +66,9 @@ const DRAG_THRESHOLD = 6;
 export const DROP_AREA = 132;
 
 export class Session {
-  readonly scene = new Scene();
+  // ?quality=low draws fewer pixels, for slow computers and automated tests.
+  private readonly lowQuality = new URLSearchParams(window.location.search).get('quality') === 'low';
+  readonly scene = new Scene(this.lowQuality);
   readonly dev = new URLSearchParams(window.location.search).get('dev') === '1';
   /** Development only. */
   speed = 1;
@@ -107,10 +109,8 @@ export class Session {
   }
 
   async start(parent: HTMLElement): Promise<void> {
-    // ?quality=low draws fewer pixels, for slow computers and automated tests.
-    const lowQuality = new URLSearchParams(window.location.search).get('quality') === 'low';
-    document.documentElement.dataset.quality = lowQuality ? 'low' : 'full';
-    await this.scene.start(parent, lowQuality);
+    document.documentElement.dataset.quality = this.lowQuality ? 'low' : 'full';
+    await this.scene.start(parent);
     this.scene.onFrame((dt) => this.frame(dt));
     this.showTrain();
     document.addEventListener('visibilitychange', () => (document.hidden ? this.leave() : this.returnFromHidden()));

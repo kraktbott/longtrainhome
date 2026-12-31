@@ -8,6 +8,13 @@ import { Matrix, Texture } from 'pixi.js';
 /** Painted pixels per scenery unit. One unit is one pixel on a 1280 by 760 window. */
 export const DETAIL = 1.5;
 
+let sharpness = 1;
+
+/** Slow computers paint the big pictures with fewer pixels. Call before anything is painted. */
+export function paintAt(scale: number): void {
+  sharpness = scale;
+}
+
 export type Random = () => number;
 
 export function seeded(seed: number): Random {
@@ -28,24 +35,30 @@ export const css = (color: number, alpha = 1): string =>
 
 /** A canvas measured in scenery units. */
 export function picture(width: number, height: number, paint: (c: CanvasRenderingContext2D) => void, detail = DETAIL): Texture {
+  const share = width > 600 ? sharpness : 1;
+  const scale = detail * share;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(width * detail);
-  canvas.height = Math.round(height * detail);
-  const c = canvas.getContext('2d');
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  // Paint on the processor: without a real graphics card, thousands of strokes take many seconds otherwise.
+  const c = canvas.getContext('2d', { willReadFrequently: true });
   if (c) {
-    c.scale(detail, detail);
+    c.scale(canvas.width / width, canvas.height / height);
     c.lineCap = 'round';
     c.lineJoin = 'round';
     paint(c);
   }
-  return Texture.from(canvas);
+  const texture = Texture.from(canvas);
+  // Reports the same size either way, so nothing on screen moves.
+  texture.source.resolution = share;
+  return texture;
 }
 
 /** One brush stroke: a few bristles that start and end unevenly. */
 export function stroke(
   c: CanvasRenderingContext2D, random: Random, x: number, y: number, length: number, width: number, angle: number, color: number, alpha: number,
 ): void {
-  const bristles = Math.max(3, Math.round(width / 2));
+  const bristles = Math.max(3, Math.round(width / 3));
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   for (let i = 0; i < bristles; i += 1) {

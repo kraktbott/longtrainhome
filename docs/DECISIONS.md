@@ -2,6 +2,7 @@
 
 Newest first.
 
+- **2026-12-31. Scenery is painted on the processor, not the graphics card** (`willReadFrequently` in `paint.ts`). Without a real graphics card, painting the strokes took 7 seconds instead of 1. GitHub's test machines caught it. `?quality=low` also paints fewer pixels and skips mist and grain.
 - **2026-12-31. The landscape is painted in code, once, at load.** Hundreds of brush strokes per layer go onto off-screen pictures that then slide past. Rich texture, almost no cost per frame.
 - **2026-12-31. The cars get soft washes of paint, not brush strokes.** Strokes on the shells looked like wood grain and lost the sleek look.
 - **2026-12-31. The reflection is the real train drawn a second time, at a third of the size.** It always matches the train, and the stretching softens it. Off in `?quality=low`.

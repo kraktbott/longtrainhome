@@ -25,6 +25,8 @@ interface Hill {
   readonly foot: number;
   readonly seed: number;
   readonly strokes: number;
+  /** Painted pixels per unit. Misty far hills need fewer. */
+  readonly detail?: number;
   readonly trees?: { readonly groups: number; readonly size: number; readonly color: number; readonly spread: number };
 }
 
@@ -103,7 +105,7 @@ function paintHill(hill: Hill): Texture {
       const facing = top(x - 6) - top(x + 6);
       if (facing > 0.6) dab(c, x, top(x) + 7, 22, 9, 0xfff0d8, Math.min(0.24, facing * 0.05));
     }
-  });
+  }, hill.detail);
 }
 
 function paintSky(): Texture {
@@ -125,7 +127,7 @@ function paintSky(): Texture {
       const borrowed = at(Math.max(0, Math.min(1, y / 480 + (r() - 0.5) * 0.3)));
       stroke(c, r, r() * 1280, y, 120 + r() * 300, 12 + r() * 26, (r() - 0.5) * 0.09, borrowed, 0.2);
     }
-  }, 1.2);
+  }, 0.6);
 }
 
 /** A long cloud: layered strokes, bright on top and warm underneath. */
@@ -298,7 +300,8 @@ export class Scenery {
   private unit = 1;
   private railY = 1;
 
-  constructor() {
+  /** `simple` leaves out mist and extra ripples for slow computers. */
+  constructor(simple: boolean) {
     this.sky = this.back.addChild(new Sprite(paintSky()));
     this.halo.anchor.set(0.5);
     this.sun.anchor.set(0.5);
@@ -315,20 +318,20 @@ export class Scenery {
     const [first, second, third, fourth] = C.ridges;
     const haze = 0xf6e6de;
     this.hill(0.015, 40, {
-      tall: 290, crest: wave([[2, 26, 0], [3, 16, 1.4], [7, 5, 2]]), color: first, foot: haze, seed: 11, strokes: 520,
+      tall: 290, crest: wave([[2, 26, 0], [3, 16, 1.4], [7, 5, 2]]), color: first, foot: haze, seed: 11, strokes: 520, detail: 0.9,
     }, 190);
-    this.fog(-190, 120, 0.4, [1.5, 4]);
+    if (!simple) this.fog(-190, 120, 0.4, [1.5, 4]);
     this.hill(0.045, 40, {
-      tall: 218, crest: wave([[2, 20, 2], [5, 8, 0.4], [11, 2, 0]]), color: second, foot: haze, seed: 23, strokes: 520,
+      tall: 218, crest: wave([[2, 20, 2], [5, 8, 0.4], [11, 2, 0]]), color: second, foot: haze, seed: 23, strokes: 520, detail: 1,
     }, 128);
     for (let i = 0; i < 3; i += 1) this.addBird(i);
     this.back.addChild(this.flock);
-    this.fog(-120, 90, 0.4, [3, 6]);
+    if (!simple) this.fog(-120, 90, 0.4, [3, 6]);
     this.hill(0.11, 20, {
       tall: 176, crest: wave([[2, 11, 1], [3, 7, 0], [9, 2, 1]]), color: third, foot: mix(third, haze, 0.75), seed: 37, strokes: 460,
       trees: { groups: 9, size: 0.62, color: C.trees, spread: 15 },
     }, 74);
-    this.fog(-62, 70, 0.34, [6, 10]);
+    if (!simple) this.fog(-62, 70, 0.34, [6, 10]);
     this.hill(0.3, 20, {
       tall: 172, crest: wave([[2, 6, 0.5], [3, 4, 2]]), color: fourth, foot: C.meadowTop, seed: 53, strokes: 420,
       trees: { groups: 6, size: 1.2, color: C.nearTrees, spread: 34 },
@@ -338,7 +341,7 @@ export class Scenery {
     this.layer(this.front, paintWater(), 0.5, SHORE, 330);
     this.front.addChild(this.shine, this.mirror);
     this.layer(this.front, paintRipples(7), 1.15, SHORE, 330).alpha = 0.55;
-    this.layer(this.front, paintRipples(91), 0.8, SHORE, 330).alpha = 0.5;
+    if (!simple) this.layer(this.front, paintRipples(91), 0.8, SHORE, 330).alpha = 0.5;
     this.layer(this.front, paintBank(), 1.02, SHORE - 34, 44);
     const clumps = [4, 27, 66].map(paintReeds);
     for (let i = 0; i < 9; i += 1) {

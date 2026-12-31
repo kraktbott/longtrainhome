@@ -22,7 +22,7 @@
 - Guard Cars do nothing until encounters exist. The shop says "Not needed yet."
 - Playing in one sitting with random layouts and few slots takes about 170 minutes to finish the region.
 - No sound yet.
-- Real frame rate, and the cost of glass blur and the reflection, haven't been measured on a normal computer. Script time is about 2.6 ms per frame with 20 cars. `?quality=low` turns blur and the reflection off.
+- Real frame rate, and the cost of glass blur and the reflection, haven't been measured on a normal computer. Script time is about 3 ms per frame with 20 cars. `?quality=low` turns blur and the reflection off.
 - Tested only in Chrome. Firefox and Safari are untested.
 
 ## Needs Connor

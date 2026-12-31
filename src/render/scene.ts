@@ -6,7 +6,7 @@ import {
   CAR_WIDTH, CHIMNEY, createCar, createEmptySlot, createEngine, ENGINE_WIDTH, PITCH, type CarView,
 } from './cars';
 import { LINK } from './palette';
-import { fadeUp, glow, grain, steam } from './paint';
+import { fadeUp, glow, grain, paintAt, steam } from './paint';
 import { createTrack, Scenery } from './scenery';
 
 export interface TrainView {
@@ -52,13 +52,12 @@ export class Scene {
   /** True while the car panel covers the right side. */
   panelOpen = false;
   private readonly app = new Application();
-  private readonly scenery = new Scenery();
+  private readonly scenery: Scenery;
   /** Never moves, so the train inside it can be drawn a second time for the reflection. */
   private readonly worldHolder = new Container();
   private readonly world = this.worldHolder.addChild(new Container());
   private reflection: { texture: RenderTexture; view: Sprite; fade: Container } | null = null;
   private readonly paper = new TilingSprite({ texture: grain(), width: 1, height: 1 });
-  private lowQuality = false;
   private readonly slotLayer = new Container();
   private readonly carLayer = new Container();
   private readonly linkLayer = new Container();
@@ -86,7 +85,13 @@ export class Scene {
   /** x is the world position shown at the right edge of the clear area. */
   private readonly camera = { x: ENGINE_FRONT, zoom: 1, goalX: ENGINE_FRONT, goalZoom: 1, mode: 'auto' as 'auto' | 'all' | 'free' };
 
-  async start(parent: HTMLElement, lowQuality = false): Promise<void> {
+  constructor(private readonly lowQuality: boolean) {
+    paintAt(lowQuality ? 0.4 : 1);
+    this.scenery = new Scenery(lowQuality);
+  }
+
+  async start(parent: HTMLElement): Promise<void> {
+    const { lowQuality } = this;
     await this.app.init({
       resizeTo: window, antialias: !lowQuality, autoDensity: true,
       resolution: lowQuality ? 0.5 : Math.min(window.devicePixelRatio || 1, 2), background: 0xc4c6de, preference: 'webgl',
@@ -96,7 +101,6 @@ export class Scene {
     parent.append(this.app.canvas);
     this.world.addChild(this.track.view, this.slotLayer, this.puffLayer, this.engine.root, this.carLayer, this.linkLayer, this.heldLayer);
     this.app.stage.addChild(this.scenery.back, this.worldHolder, this.scenery.front, this.paper);
-    this.lowQuality = lowQuality;
     this.app.renderer.on('resize', () => this.layout());
     this.layout();
     this.app.ticker.add((ticker) => this.frame(Math.min(ticker.elapsedMS / 1000, 0.1), ticker.elapsedMS / 1000));
@@ -302,6 +306,7 @@ export class Scene {
     this.height = this.app.screen.height;
     this.railY = Math.round(this.height * 0.57);
     this.scenery.resize(this.width, this.height, this.railY);
+    this.paper.visible = !this.lowQuality;
     this.paper.setSize(this.width, this.height);
     this.setUpReflection();
     this.clampCamera();
