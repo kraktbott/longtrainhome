@@ -1,0 +1,53 @@
+import { useState } from 'react';
+import { CARS, type CarKind } from '../content/cars';
+import { TUNING } from '../content/tuning';
+import { act, applyAway, arrive, newGame, type GameState } from '../core/game';
+import { session, useGame } from './session';
+
+/** A ready-made train for trying the puzzle, or for screenshots. */
+export function preset(kinds: readonly CarKind[], stops: number, slots: number, coins: number, level: number): GameState {
+  let state: GameState = { ...newGame(Date.now()), stops, slots, coins: 1e30 };
+  for (const kind of kinds) state = act(state, { type: 'buy', kind }).state;
+  const raise = (c: GameState['train'][number]) => ({ ...c, level });
+  return { ...state, coins, train: state.train.map(raise), storage: state.storage.map(raise) };
+}
+
+const earning = CARS.filter((c) => c.base > 0).map((c) => c.kind);
+
+export const PRESETS: Record<string, () => GameState> = {
+  'Five cars': () => preset(['greenhouse', 'tea', 'library', 'sleeper', 'bakery'], 4, 6, 25_000, 12),
+  'All ten, to arrange': () => preset(CARS.map((c) => c.kind), 22, 10, 60_000_000, 30),
+  'Twenty slots': () => preset([...earning, 'guard', ...earning, 'bakery', 'library'], 30, 20, 2_000_000_000, 60),
+};
+
+function DevPanel() {
+  const { game } = useGame();
+  const [open, setOpen] = useState(true);
+  const [speed, setSpeed] = useState(1);
+  const set = (state: GameState) => session.replaceGame(state);
+  if (!open) return <button className="dev-open" onClick={() => setOpen(true)}>Test tools</button>;
+  return (
+    <div className="dev" data-testid="dev">
+      <h3>Test tools <button onClick={() => setOpen(false)}>Hide</button></h3>
+      <p>Separate save. Your real train is untouched.</p>
+      <div>{Object.entries(PRESETS).map(([name, make]) => <button key={name} onClick={() => set(make())}>{name}</button>)}</div>
+      <div>
+        <button onClick={() => set({ ...game, coins: game.coins + 1000 })}>+1K coins</button>
+        <button onClick={() => set({ ...game, coins: game.coins + 1e6 })}>+1M</button>
+        <button onClick={() => set({ ...game, coins: game.coins * 10 })}>×10</button>
+        <button onClick={() => set(arrive(game).state)}>+1 stop</button>
+        <button onClick={() => set({ ...game, slots: Math.min(TUNING.maxSlots, game.slots + 1) })}>+1 slot</button>
+      </div>
+      <div>
+        {[1, 10, 60].map((n) => <button key={n} aria-pressed={speed === n} onClick={() => { session.speed = n; setSpeed(n); }}>{n}× speed</button>)}
+        <button onClick={() => {
+          const away = applyAway({ ...game, lastSeen: Date.now() - 8 * 3_600_000 }, Date.now());
+          set(away.state);
+          session.setUi({ away });
+        }}>Away 8 hours</button>
+      </div>
+    </div>
+  );
+}
+
+export default DevPanel;

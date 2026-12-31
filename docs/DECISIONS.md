@@ -2,6 +2,10 @@
 
 Newest first.
 
+- **2026-12-31. The engine faces right and the train grows to the left.** The car panel opens over empty track ahead of the engine instead of covering cars.
+- **2026-12-31. Each car on screen is a real, invisible button over the drawing.** Clicking, dragging, keyboard use, screen readers, and tests all share it.
+- **2026-12-31. `?quality=low` draws fewer pixels.** For slow computers and for browser tests, where graphics are drawn in software.
+- **2026-12-31. If the game is open in two windows, the older one pauses.** Otherwise each would overwrite the other's save.
 - **2026-12-31. `npm run check` runs its four parts in parallel.** Same checks, less waiting.
 - **2026-12-31. The deploy is followed by the browser tests running against the live site.** Proves the deployed build works, not only the local one.
 - **2026-12-31. Fonts are Fraunces (display) and Figtree (text), both SIL Open Font License, from npm.** Figtree has even-width digits, so coin counts don't jiggle.

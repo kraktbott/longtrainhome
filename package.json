@@ -13,7 +13,8 @@
     "check": "node scripts/check.mjs",
     "e2e": "playwright test --trace off",
     "sim": "tsx sim/run.ts",
-    "shots": "tsx sim/shots.ts"
+    "shots": "tsx sim/shots.ts",
+    "frame": "tsx sim/frame.ts"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.1",

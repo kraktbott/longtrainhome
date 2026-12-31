@@ -1,0 +1,504 @@
+import { useSyncExternalStore } from 'react';
+import { CAR, SECRET_PAIRS, type CarKind, type SecretId } from '../content/cars';
+import { TUNING } from '../content/tuning';
+import { pairLink, trainReport } from '../core/economy';
+import { formatCost, formatDelta, formatNumber } from '../core/format';
+import {
+  act, applyAway, findCar, isFull, isUnlocked, newGame, previewPlacements, previewTrain, priceOf, tick,
+  type Action, type Car, type GameEvent, type GameState, type Placement, type Source,
+} from '../core/game';
+import { Scene } from '../render/scene';
+import { deserialize, load, REAL_KEY, save, serialize, TEST_KEY } from '../save/save';
+
+export type Panel = 'build' | 'storage' | 'notebook';
+
+export interface Toast {
+  readonly key: number;
+  readonly text: string;
+  readonly detail?: string;
+  readonly expires: number;
+}
+
+export interface Drag {
+  readonly source: Source;
+  readonly car: Car;
+  readonly placements: readonly Placement[];
+  /** Slot under the pointer, or null while over the bottom drop area. */
+  readonly over: number | null;
+}
+
+export interface LinkFlash {
+  readonly key: number;
+  readonly a: number;
+  readonly b: number;
+  readonly text: string;
+  readonly good: boolean;
+  readonly expires: number;
+}
+
+export interface Ui {
+  readonly panel: Panel | null;
+  readonly settings: boolean;
+  readonly selected: number | null;
+  readonly hovered: number | null;
+  readonly drag: Drag | null;
+  readonly toasts: readonly Toast[];
+  readonly flashes: readonly LinkFlash[];
+  readonly rateChange: { readonly key: number; readonly delta: number; readonly expires: number } | null;
+  readonly discovery: SecretId | null;
+  readonly away: { readonly seconds: number; readonly coins: number; readonly capped: boolean } | null;
+  /** Another window took over, so this one stopped to protect the save. */
+  readonly elsewhere: boolean;
+  readonly saveFailed: boolean;
+  readonly showingAll: boolean;
+  readonly pictures: Partial<Record<CarKind, string>>;
+}
+
+export interface Snapshot {
+  readonly game: GameState;
+  readonly ui: Ui;
+}
+
+const MOTION_KEY = 'long-train-home.reduced-motion';
+const SAVE_EVERY = 10;
+const DRAG_THRESHOLD = 6;
+/** Pointers this close to the bottom edge are over the "store" area. */
+export const DROP_AREA = 132;
+
+export class Session {
+  readonly scene = new Scene();
+  readonly dev = new URLSearchParams(window.location.search).get('dev') === '1';
+  /** Development only. */
+  speed = 1;
+  private readonly key = this.dev ? TEST_KEY : REAL_KEY;
+  private snapshot: Snapshot;
+  private readonly listeners = new Set<() => void>();
+  private readonly pins = new Set<() => void>();
+  private sinceNotify = 0;
+  private sinceSave = 0;
+  private counter = 0;
+  private pressed: { source: Source; x: number; y: number } | null = null;
+  private justDragged = false;
+
+  constructor() {
+    const loaded = load(window.localStorage, this.key);
+    const game = loaded.status === 'loaded' ? loaded.state : newGame(Date.now());
+    this.snapshot = {
+      game,
+      ui: {
+        panel: game.train.length === 0 ? 'build' : null, settings: false, selected: null, hovered: null, drag: null,
+        toasts: [], flashes: [], rateChange: null, discovery: null, away: null, elsewhere: false, saveFailed: false,
+        showingAll: false, pictures: {},
+      },
+    };
+    if (loaded.status === 'damaged') {
+      this.toast('Your save could not be read', 'A copy was kept, and a new train is ready. You can import a backup in Settings.', 20);
+    }
+    const stored = window.localStorage.getItem(MOTION_KEY);
+    this.scene.reducedMotion = stored === null ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : stored === '1';
+    this.markMotion();
+    this.comeBack();
+  }
+
+  private markMotion(): void {
+    document.documentElement.dataset.still = this.scene.reducedMotion ? 'yes' : 'no';
+  }
+
+  async start(parent: HTMLElement): Promise<void> {
+    // ?quality=low draws fewer pixels, for slow computers and automated tests.
+    await this.scene.start(parent, new URLSearchParams(window.location.search).get('quality') === 'low');
+    this.scene.onFrame((dt) => this.frame(dt));
+    this.showTrain();
+    document.addEventListener('visibilitychange', () => (document.hidden ? this.leave() : this.returnFromHidden()));
+    window.addEventListener('pagehide', () => this.leave());
+    window.addEventListener('storage', (e) => {
+      if (e.key === this.key && !document.hidden) this.setUi({ elsewhere: true, drag: null });
+    });
+    window.addEventListener('pointermove', (e) => this.pointerMove(e));
+    window.addEventListener('pointerup', () => this.pointerUp());
+    window.addEventListener('pointercancel', () => this.cancelDrag());
+    this.setUi({ pictures: await this.scene.pictures() });
+  }
+
+  // ---------- Store ----------
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  readonly get = (): Snapshot => this.snapshot;
+
+  get game(): GameState {
+    return this.snapshot.game;
+  }
+
+  get ui(): Ui {
+    return this.snapshot.ui;
+  }
+
+  private notify(): void {
+    this.sinceNotify = 0;
+    for (const listener of this.listeners) listener();
+  }
+
+  setUi(patch: Partial<Ui>): void {
+    this.snapshot = { ...this.snapshot, ui: { ...this.ui, ...patch } };
+    this.notify();
+  }
+
+  private setGame(game: GameState): void {
+    this.snapshot = { ...this.snapshot, game };
+  }
+
+  /** Keeps an element attached to something on the train. `place` runs every frame. */
+  pin(place: () => void): () => void {
+    this.pins.add(place);
+    return () => this.pins.delete(place);
+  }
+
+  // ---------- Actions ----------
+
+  readonly dispatch = (action: Action): boolean => {
+    const before = this.game;
+    const { state, events } = act(before, action);
+    if (events.length === 0) return false;
+    this.setGame(state);
+    this.react(events, before);
+    this.showTrain();
+    this.notify();
+    this.save();
+    return true;
+  };
+
+  private expiry(seconds: number): number {
+    return performance.now() + seconds * 1000;
+  }
+
+  toast(text: string, detail?: string, seconds = 6): void {
+    const toast: Toast = { key: (this.counter += 1), text, expires: this.expiry(seconds), ...(detail ? { detail } : {}) };
+    this.setUi({ toasts: [...this.ui.toasts, toast].slice(-3) });
+  }
+
+  private rateChanged(delta: number): void {
+    if (Math.abs(delta) < 1e-9) return;
+    this.setUi({ rateChange: { key: (this.counter += 1), delta, expires: this.expiry(3.5) } });
+  }
+
+  /** Names each link that has just formed, so a changed number always has a visible reason. */
+  private flashNewLinks(before: GameState): void {
+    const list = (state: GameState) => trainReport(state.train).links.flatMap((link, i) => {
+      const a = state.train[i];
+      const b = state.train[i + 1];
+      return a && b && link.kind !== 'none' ? [{ a: a.id, b: b.id, link, key: `${Math.min(a.id, b.id)}-${Math.max(a.id, b.id)}-${link.kind}` }] : [];
+    });
+    const old = new Set(list(before).map((l) => l.key));
+    const fresh = list(this.game).filter((l) => !old.has(l.key)).map((l): LinkFlash => ({
+      key: (this.counter += 1), a: l.a, b: l.b, good: l.link.effect > 0, expires: this.expiry(3.5), text: l.link.flavor,
+    }));
+    if (fresh.length) this.setUi({ flashes: fresh });
+  }
+
+  private react(events: readonly GameEvent[], before: GameState): void {
+    for (const event of events) {
+      switch (event.type) {
+        case 'layout':
+          this.rateChanged(event.delta);
+          this.flashNewLinks(before);
+          break;
+        case 'bought': {
+          this.rateChanged(event.delta);
+          this.flashNewLinks(before);
+          if (event.stored) {
+            this.toast(`${CAR[event.car.kind].name} is in storage`, 'The train is full. Open Storage and drag it onto a car to swap them.');
+          } else {
+            this.scene.reveal(this.game.train.findIndex((c) => c.id === event.car.id));
+          }
+          break;
+        }
+        case 'slot':
+          this.scene.reveal(event.slots - 1);
+          break;
+        case 'upgraded':
+          this.rateChanged(event.delta);
+          this.scene.celebrate(event.id, event.milestone ? 'big' : 'small');
+          if (event.milestone) {
+            const car = findCar(this.game, event.id);
+            this.toast(`Level ${event.milestone}!`, `${car ? CAR[car.kind].name : 'This car'} now earns double.`);
+          }
+          break;
+        case 'discovered': {
+          this.setUi({ discovery: event.pair });
+          const cars = SECRET_PAIRS.find((p) => p.id === event.pair)?.cars;
+          const i = this.game.train.findIndex((c, n) => {
+            const next = this.game.train[n + 1];
+            return next && cars?.includes(c.kind) && pairLink(c.kind, next.kind, true).secret?.id === event.pair;
+          });
+          const car = this.game.train[i];
+          if (car) this.scene.celebrate(car.id, 'big', true);
+          break;
+        }
+        case 'departed':
+          break;
+        case 'arrived': {
+          const names = event.unlocked.map((k) => CAR[k].name);
+          this.toast(
+            `Stop ${event.stop}: cargo paid ${formatNumber(event.cargo)}`,
+            names.length ? `The ${names.join(' and ')} is now for sale.` : undefined,
+            names.length ? 9 : 6,
+          );
+          break;
+        }
+        case 'goal':
+          this.toast('You reached the end of the Meadow Line', 'The next region isn’t built yet. This train keeps rolling for as long as you like.', 20);
+          break;
+      }
+    }
+  }
+
+  // ---------- Time ----------
+
+  private frame(dt: number): void {
+    for (const place of this.pins) place();
+    if (this.ui.elsewhere || document.hidden) return;
+    // A long gap means the computer slept, so it counts as time away.
+    if (dt > 5) {
+      this.comeBack();
+      return;
+    }
+    const { state, events } = tick(this.game, dt * this.speed, Date.now());
+    this.setGame(state);
+    if (events.length) {
+      this.react(events, state);
+      this.showTrain();
+      this.save();
+    }
+    this.sinceSave += dt;
+    if (this.sinceSave >= SAVE_EVERY) this.save();
+    this.sinceNotify += dt;
+    if (this.sinceNotify >= 0.12) {
+      this.expire();
+      this.notify();
+    }
+  }
+
+  private expire(): void {
+    const now = performance.now();
+    const { toasts, flashes, rateChange } = this.ui;
+    if (toasts.some((t) => t.expires < now) || flashes.some((f) => f.expires < now) || (rateChange && rateChange.expires < now)) {
+      this.snapshot = {
+        ...this.snapshot,
+        ui: {
+          ...this.ui,
+          toasts: toasts.filter((t) => t.expires >= now),
+          flashes: flashes.filter((f) => f.expires >= now),
+          rateChange: rateChange && rateChange.expires >= now ? rateChange : null,
+        },
+      };
+    }
+  }
+
+  /** Pays for time since the train was last seen, with a panel if it was long enough to matter. */
+  private comeBack(): void {
+    const { state, seconds, coins, capped } = applyAway(this.game, Date.now());
+    this.setGame(state);
+    this.save();
+    if (seconds >= TUNING.awayPanelSeconds && coins >= 1) this.setUi({ away: { seconds, coins, capped } });
+    else this.notify();
+  }
+
+  private leave(): void {
+    if (this.ui.elsewhere) return;
+    this.cancelDrag();
+    this.setGame({ ...this.game, lastSeen: Date.now() });
+    this.save();
+  }
+
+  private returnFromHidden(): void {
+    // Another window may have played on while this one was hidden. The newest save wins.
+    const saved = load(window.localStorage, this.key);
+    if (saved.status === 'loaded' && saved.state.lastSeen > this.game.lastSeen) {
+      this.setGame(saved.state);
+      this.setUi({ selected: null, elsewhere: false });
+      this.showTrain();
+    }
+    this.comeBack();
+  }
+
+  // ---------- Saves ----------
+
+  save(): void {
+    this.sinceSave = 0;
+    if (this.ui.elsewhere) return;
+    const ok = save(window.localStorage, this.key, this.game);
+    if (ok === this.ui.saveFailed) this.setUi({ saveFailed: !ok });
+  }
+
+  exportSave = (): string => serialize(this.game);
+
+  /** Throws SaveError with a readable message if the text can't be used. */
+  importSave(text: string): void {
+    this.replaceGame({ ...deserialize(text), lastSeen: Date.now() });
+    this.toast('Save imported');
+  }
+
+  replaceGame(game: GameState): void {
+    this.setGame(game);
+    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null });
+    this.showTrain();
+    this.save();
+  }
+
+  reset(): void {
+    this.replaceGame(newGame(Date.now()));
+    this.setUi({ settings: false, panel: 'build' });
+  }
+
+  get reducedMotion(): boolean {
+    return this.scene.reducedMotion;
+  }
+
+  setReducedMotion(on: boolean): void {
+    this.scene.reducedMotion = on;
+    window.localStorage.setItem(MOTION_KEY, on ? '1' : '0');
+    this.markMotion();
+    this.notify();
+  }
+
+  // ---------- Dragging ----------
+
+  /** The train as shown, including a car being tried out. */
+  shownTrain(): readonly Car[] {
+    const { drag } = this.ui;
+    if (!drag) return this.game.train;
+    if (drag.over === null) return this.game.train.filter((c) => c.id !== drag.car.id);
+    return previewTrain(this.game, drag.source, drag.over) ?? this.game.train;
+  }
+
+  private showTrain(): void {
+    const cars = this.shownTrain();
+    this.scene.show({
+      cars, links: trainReport(cars).links, slots: this.game.slots,
+      held: this.ui.drag?.car ?? null, travelling: this.game.tripElapsed !== null,
+    });
+  }
+
+  /** Call from pointerdown on anything that can be dragged. A drag starts once the pointer moves. */
+  press(source: Source, event: { button: number; clientX: number; clientY: number }): void {
+    if (event.button !== 0) return;
+    this.justDragged = false;
+    this.pressed = { source, x: event.clientX, y: event.clientY };
+  }
+
+  /** True right after a drag, so the click that ends it can be ignored. */
+  wasDrag(): boolean {
+    const was = this.justDragged;
+    this.justDragged = false;
+    return was;
+  }
+
+  private canDrag(source: Source): boolean {
+    if ('id' in source) return true;
+    return isUnlocked(this.game, source.buy) && priceOf(this.game, source.buy) <= this.game.coins;
+  }
+
+  private pointerMove(event: PointerEvent): void {
+    this.scene.movePointer(event.clientX, event.clientY);
+    const { pressed } = this;
+    if (pressed && !this.ui.drag) {
+      if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_THRESHOLD) return;
+      if (!this.canDrag(pressed.source)) {
+        this.pressed = null;
+        return;
+      }
+      const { source } = pressed;
+      const car: Car | null = 'id' in source ? findCar(this.game, source.id) : { id: this.game.nextId, kind: source.buy, level: 1 };
+      if (!car) return;
+      this.setUi({ drag: { source, car, placements: previewPlacements(this.game, source), over: null }, hovered: null, settings: false });
+    }
+    const { drag } = this.ui;
+    if (!drag) return;
+    const overTray = event.clientY > window.innerHeight - DROP_AREA;
+    const over = overTray ? null : this.scene.slotAt(event.clientX, drag.placements.length);
+    if (over !== drag.over) this.setUi({ drag: { ...drag, over } });
+    this.showTrain();
+  }
+
+  private pointerUp(): void {
+    this.pressed = null;
+    const { drag } = this.ui;
+    if (!drag) return;
+    this.justDragged = true;
+    // The click that follows this release arrives before the timeout.
+    setTimeout(() => { this.justDragged = false; }, 0);
+    this.setUi({ drag: null });
+    const fromTrain = 'id' in drag.source && this.game.train.some((c) => c.id === drag.car.id);
+    if (drag.over !== null) this.dispatch({ type: 'place', source: drag.source, index: drag.over });
+    else if (fromTrain) this.dispatch({ type: 'store', id: drag.car.id });
+    this.showTrain();
+  }
+
+  cancelDrag(): void {
+    this.pressed = null;
+    if (!this.ui.drag) return;
+    this.setUi({ drag: null });
+    this.showTrain();
+  }
+
+  // ---------- Shortcuts used by buttons and keys ----------
+
+  select(id: number | null): void {
+    this.setUi({ selected: id });
+    const index = this.game.train.findIndex((c) => c.id === id);
+    if (index >= 0) this.scene.reveal(index);
+  }
+
+  /** Selects the neighbor of the selected car. +1 is toward the back. */
+  step(offset: 1 | -1): void {
+    const { train } = this.game;
+    if (train.length === 0) return;
+    const now = train.findIndex((c) => c.id === this.ui.selected);
+    const next = train[now < 0 ? 0 : Math.max(0, Math.min(train.length - 1, now + offset))];
+    if (next) this.select(next.id);
+  }
+
+  nudge(offset: 1 | -1): void {
+    const id = this.ui.selected;
+    const index = this.game.train.findIndex((c) => c.id === id);
+    if (id === null || index < 0) return;
+    if (this.dispatch({ type: 'place', source: { id }, index: index + offset })) this.scene.reveal(index + offset);
+  }
+
+  undo(): void {
+    if (!this.dispatch({ type: 'undo' })) return;
+    this.toast('Move undone', undefined, 2.5);
+  }
+
+  togglePanel(panel: Panel): void {
+    this.setUi({ panel: this.ui.panel === panel ? null : panel });
+  }
+
+  toggleAll(): void {
+    this.scene.toggleAll();
+    this.setUi({ showingAll: this.scene.showingAll });
+  }
+
+  zoomBy(factor: number, x?: number): void {
+    this.scene.zoomBy(factor, x);
+    if (this.ui.showingAll) this.setUi({ showingAll: false });
+  }
+
+  describePrice(kind: CarKind): string {
+    const price = priceOf(this.game, kind);
+    return `${CAR[kind].name}, ${formatCost(price)} coins${isFull(this.game) ? ', goes to storage' : ''}`;
+  }
+
+  describeCar(car: Car, index: number): string {
+    const earns = trainReport(this.game.train).cars[index]?.earnings ?? 0;
+    return `${CAR[car.kind].name}, level ${car.level}, car ${index + 1}, ${formatDelta(earns).replace('+', 'earns ')}`;
+  }
+}
+
+export const session = new Session();
+
+export const useGame = (): Snapshot => useSyncExternalStore(session.subscribe, session.get);
