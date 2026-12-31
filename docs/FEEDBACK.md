@@ -1,3 +1,9 @@
 # Connor's feedback
 
-Nothing yet. Milestone 1 is the first playtest.
+Newest first. His words are never edited or deleted.
+
+## 2026-12-31, while milestone 1 was being built
+
+> I want the art style to be less cartoonish and more sleek calm modern UI style, think apple for example (obviously dont copy, make your own), with a touch of glassmorphism style
+
+**Done in milestone 1, waiting for his reaction.** Redrew the engine, all ten cars, the landscape, and the links between cars. Rebuilt the interface as frosted glass with one typeface. Section 10 of `GAME_DESIGN.md` now describes this look, so later art follows it.

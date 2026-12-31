@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CAR, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
+import { nextHint, suggest, type Hint, type Suggestion } from '../core/advice';
+import { formatDuration, formatNumber, formatPercent } from '../core/format';
+import { CloseIcon, CoinIcon } from './icons';
+import { session, useGame } from './session';
+
+function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement;
+    ref.current?.focus();
+    return () => { if (before instanceof HTMLElement) before.focus(); };
+  }, []);
+  return (
+    <div className="dialog panel" role="dialog" aria-label={title} tabIndex={-1} ref={ref}>
+      <button className="close" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+      <h2>{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+function suggestionText(s: Suggestion): string {
+  switch (s.type) {
+    case 'car': return `You can afford your first ${s.car.name}.`;
+    case 'slot': return 'You can afford another slot for the train.';
+    case 'upgrade': return `Your ${CAR[s.car.kind].name} is ready for an upgrade.`;
+    case 'trip': return 'The line is clear for another trip.';
+  }
+}
+
+function followSuggestion(s: Suggestion): void {
+  session.setUi({ away: null });
+  if (s.type === 'upgrade') session.select(s.car.id);
+  else if (s.type === 'trip') session.dispatch({ type: 'startTrip' });
+  else session.setUi({ panel: 'build' });
+}
+
+const SUGGESTION_BUTTON: Record<Suggestion['type'], string> = {
+  car: 'Open Build', slot: 'Open Build', upgrade: 'Show me', trip: 'Set off',
+};
+
+function Welcome() {
+  const { game, ui } = useGame();
+  if (!ui.away) return null;
+  const next = suggest(game);
+  const close = () => session.setUi({ away: null });
+  return (
+    <Dialog title="Welcome back" onClose={close}>
+      <p>You were away for {formatDuration(ui.away.seconds)}. The train kept rolling and earned</p>
+      <p className="big num"><CoinIcon size={28} />{formatNumber(ui.away.coins)}</p>
+      <p className="note">Half of its usual pace{ui.away.capped ? ', for the first 8 hours' : ''}.</p>
+      {next && <p>{suggestionText(next)}</p>}
+      <div className="row">
+        {next && <button className="buy" onClick={() => followSuggestion(next)}>{SUGGESTION_BUTTON[next.type]}</button>}
+        <button className="plain" onClick={close}>Back to the train</button>
+      </div>
+    </Dialog>
+  );
+}
+
+function Discovery() {
+  const { ui } = useGame();
+  const pair = SECRET_PAIRS.find((p) => p.id === ui.discovery);
+  useEffect(() => {
+    if (!pair) return undefined;
+    const timer = setTimeout(() => session.setUi({ discovery: null }), 9000);
+    return () => clearTimeout(timer);
+  }, [pair]);
+  if (!pair) return null;
+  return (
+    <button className="discovery" data-testid="discovery" onClick={() => session.setUi({ discovery: null })}>
+      <small>You found a secret pair</small>
+      <strong>{pair.name}</strong>
+      <span>{pair.story}</span>
+      <b>{CAR[pair.cars[0]].name} and {CAR[pair.cars[1]].name}: {formatPercent(SECRET_EFFECT)} each</b>
+    </button>
+  );
+}
+
+function Settings() {
+  const { ui } = useGame();
+  const [text, setText] = useState('');
+  const [message, setMessage] = useState('');
+  const [sure, setSure] = useState(false);
+  if (!ui.settings) return null;
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([session.exportSave()], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'long-train-home-save.json';
+    link.click();
+    URL.revokeObjectURL(url);
+    setMessage('Saved to your downloads.');
+  };
+  const bring = (value: string) => {
+    try {
+      session.importSave(value);
+      setText('');
+      session.setUi({ settings: false });
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'That save could not be read.');
+    }
+  };
+  return (
+    <Dialog title="Settings" onClose={() => session.setUi({ settings: false })}>
+      <label className="check">
+        <input type="checkbox" checked={session.reducedMotion} onChange={(e) => session.setReducedMotion(e.target.checked)} />
+        Reduced motion
+      </label>
+      <h3>Your save</h3>
+      <p className="note">The game saves by itself in this browser. Export a copy to keep it safe or move it to another computer.</p>
+      <div className="row">
+        <button className="plain" onClick={download}>Export save</button>
+        <label className="plain file">
+          Import from a file
+          <input type="file" accept="application/json,.json" onChange={(e) => { const file = e.target.files?.[0]; if (file) void file.text().then(bring); e.target.value = ''; }} />
+        </label>
+      </div>
+      <label className="paste">Or paste a save here
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
+      </label>
+      <button className="plain" disabled={!text.trim()} onClick={() => bring(text)}>Import pasted save</button>
+      <p role="status" className="note">{message}</p>
+      <h3>Start over</h3>
+      {sure ? (
+        <div className="row">
+          <button className="danger" onClick={() => { setSure(false); session.reset(); }}>Yes, erase this train</button>
+          <button className="plain" onClick={() => setSure(false)}>Keep it</button>
+        </div>
+      ) : <button className="plain" onClick={() => setSure(true)}>Reset…</button>}
+    </Dialog>
+  );
+}
+
+const HINTS: Record<Hint, string> = {
+  'first-car': 'Buy the Tea Car below to start earning.',
+  'first-upgrade': 'Click the Tea Car to upgrade it.',
+  'second-car': 'You can afford the Sleeper now.',
+  'first-trip': 'Set off when you’re ready. New cars wait at the stops.',
+  travelling: 'You can build and upgrade the whole way there.',
+  'first-neighbors': 'Food and Nature help each other. Drag a car to put them side by side.',
+  'first-slot': 'The train is full. You can buy another slot in Build.',
+};
+
+function Messages() {
+  const { game, ui } = useGame();
+  const hint = nextHint(game);
+  return (
+    <div className="messages" aria-live="polite">
+      {ui.saveFailed && <div className="toast warn"><b>This browser isn’t saving your game</b><span>Export a copy in Settings before you close this page.</span></div>}
+      {ui.toasts.map((t) => (
+        <div key={t.key} className="toast" data-testid="toast"><b>{t.text}</b>{t.detail && <span>{t.detail}</span>}</div>
+      ))}
+      {hint && !ui.drag && ui.toasts.length === 0 && !ui.discovery && <div className="hint" data-testid="hint">{HINTS[hint]}</div>}
+    </div>
+  );
+}
+
+function Elsewhere() {
+  const { ui } = useGame();
+  if (!ui.elsewhere) return null;
+  return (
+    <div className="cover">
+      <Dialog title="Playing in another window" onClose={() => window.location.reload()}>
+        <p>This window is paused so the two don’t overwrite each other.</p>
+        <button className="buy" onClick={() => window.location.reload()}>Play here instead</button>
+      </Dialog>
+    </div>
+  );
+}
+
+export function Dialogs() {
+  return (
+    <>
+      <Messages />
+      <Discovery />
+      <Welcome />
+      <Settings />
+      <Elsewhere />
+    </>
+  );
+}

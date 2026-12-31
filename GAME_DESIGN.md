@@ -355,14 +355,17 @@ Keep records in the save in a simple format so a leaderboard can be added later.
 
 ## 10. Art direction
 
-**Simple shapes, good lighting 🔒.** Build everything from flat, rounded geometry. Depth and mood come from light.
+**Simple shapes, good lighting 🔒.** Build everything from clean, smooth geometry. Depth and mood come from light.
 
-- **Shape language:** rounded rectangles, circles, and soft triangles. Each car needs a silhouette that is recognizable at small size with color removed.
+**Sleek, calm, and modern.** Connor's direction, December 31, 2026: less cartoonish, more like a sleek modern interface, with a touch of glassmorphism. Our own look, not a copy of anyone's.
+
+- **Shape language:** smooth streamlined shells, tinted glass, and fine lines. Nothing literal or jokey: no faces, no cars shaped like objects. Each car needs a roofline that is recognizable at small size with color removed.
+- **Car color:** muted, and shared by type: clay for Food, slate blue for Quiet, sage for Nature, rose for Lively, graphite for Neutral.
 - **Lighting:** a slow day-to-night cycle, about 12 minutes long, with dawn, gold afternoon, dusk, and moonlit night. Windows glow warmer as it darkens and spill light onto the ground.
-- **Depth:** at least five scenery layers moving at different speeds, with mist between the far ones.
-- **Motion:** cars sway gently and slightly out of step. Wheels turn. Steam drifts. Plants lean. Fish swim. A few passengers move in the windows.
-- **Color:** one limited palette per region and time of day. The scenery stays softer than the train so the train always stands out.
-- **Interface:** one warm neutral panel style, one accent color, one display font, and one text font. Bundle fonts with open licenses.
+- **Depth:** at least five scenery layers moving at different speeds, with mist between the far ones. Still water in front.
+- **Motion:** slow and small. Cars sway gently and slightly out of step. Plants lean. Fish drift. A few quiet figures sit behind the glass.
+- **Color:** one limited palette per region and time of day. The scenery stays paler than the train so the train always stands out.
+- **Interface:** frosted glass panels with fine light edges, one dark accent, and one typeface. Glass must stay opaque enough for 4.5:1 text contrast, and turns solid for people who prefer reduced transparency. Bundle fonts with open licenses.
 - **Celebrations:** short and proportional. Small for an upgrade, medium for a level milestone, special for a legendary.
 - **Reduced motion:** turns off sway, camera movement, and particles.
 

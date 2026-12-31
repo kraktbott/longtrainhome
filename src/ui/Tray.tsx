@@ -1,0 +1,164 @@
+import type { ReactNode } from 'react';
+import { CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
+import { TUNING } from '../content/tuning';
+import { slotCost } from '../core/economy';
+import { formatCost, formatPercent, formatRate } from '../core/format';
+import { isFull, isUnlocked, ownedCount, priceOf } from '../core/game';
+import { BookIcon, BuildIcon, CoinIcon, LockIcon, StorageIcon, TypeTag, UndoIcon } from './icons';
+import { session, useGame, type Panel } from './session';
+
+function Build() {
+  const { game, ui } = useGame();
+  const open = CARS.filter((c) => isUnlocked(game, c.kind));
+  const soon = CARS.filter((c) => !isUnlocked(game, c.kind)).slice(0, 2);
+  const slot = slotCost(game.slots);
+  return (
+    <div className="cards" data-testid="build">
+      {game.slots < TUNING.maxSlots && (
+        <div className={`card slot-card ${isFull(game) ? 'wanted' : ''}`}>
+          <div className="slot-art" aria-hidden="true">+</div>
+          <h3>Extra slot</h3>
+          <p className="own">{game.train.length} of {game.slots} in use</p>
+          <button className="buy" disabled={game.coins < slot} onClick={() => session.dispatch({ type: 'buySlot' })} aria-label={`Buy an extra slot, ${formatCost(slot)} coins`}>
+            <span className="num"><CoinIcon size={13} />{formatCost(slot)}</span>
+          </button>
+        </div>
+      )}
+      {open.map((car) => {
+        const price = priceOf(game, car.kind);
+        const owned = ownedCount(game, car.kind);
+        const affordable = game.coins >= price;
+        return (
+          <div
+            key={car.kind} className={`card ${affordable ? 'ready' : ''} ${owned ? '' : 'new'}`} data-kind={car.kind}
+            title={car.blurb} onPointerDown={(e) => session.press({ buy: car.kind }, e)}
+          >
+            <img src={ui.pictures[car.kind]} alt="" draggable={false} />
+            <h3>{car.name}</h3>
+            <TypeTag type={car.type} />
+            <p className="own">{car.base ? `${formatRate(car.base)}/s` : 'No coins'}{owned ? ` · own ${owned}` : ''}</p>
+            <button
+              className="buy" disabled={!affordable} aria-label={`Buy ${session.describePrice(car.kind)}`}
+              onClick={() => { if (!session.wasDrag()) session.dispatch({ type: 'buy', kind: car.kind }); }}
+            >
+              <span className="num"><CoinIcon size={13} />{formatCost(price)}</span>
+            </button>
+          </div>
+        );
+      })}
+      {soon.map((car) => (
+        <div key={car.kind} className="card locked">
+          <img src={ui.pictures[car.kind]} alt="" draggable={false} />
+          <h3>{car.name}</h3>
+          <TypeTag type={car.type} />
+          <p className="own"><LockIcon /> Waiting at stop {car.unlockStop}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Storage() {
+  const { game, ui } = useGame();
+  if (game.storage.length === 0) {
+    return <p className="empty">Nothing in storage. Drag a car down here to take it off the train. It keeps its level, and moving it is always free.</p>;
+  }
+  return (
+    <div className="cards" data-testid="storage">
+      {game.storage.map((car) => (
+        <div key={car.id} className={`card ready ${ui.selected === car.id ? 'picked' : ''}`} data-stored={car.id} onPointerDown={(e) => session.press({ id: car.id }, e)}>
+          <img src={ui.pictures[car.kind]} alt="" draggable={false} />
+          <h3>{CAR[car.kind].name}</h3>
+          <TypeTag type={CAR[car.kind].type} />
+          <p className="own">Level {car.level}</p>
+          <button className="plain" onClick={() => { if (!session.wasDrag()) session.select(car.id); }}>Look closer</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Notebook() {
+  const { game } = useGame();
+  return (
+    <div className="notebook" data-testid="notebook">
+      <section>
+        <h3>Good and bad neighbors</h3>
+        <ul>
+          {PAIR_RULES.map((r) => (
+            <li key={r.flavor} className={r.effect > 0 ? 'good' : 'bad'}>
+              <TypeTag type={r.types[0]} /><span>+</span><TypeTag type={r.types[1]} />
+              <b className="num">{formatPercent(r.effect)}</b><em>{r.flavor}</em>
+            </li>
+          ))}
+        </ul>
+        <p>Both cars get the effect. A car can gain from each side. Two of the same car do nothing for each other.</p>
+      </section>
+      <section>
+        <h3>Secret pairs <small>{game.pairsFound.length} of {SECRET_PAIRS.length} found</small></h3>
+        <ul>
+          {SECRET_PAIRS.map((p) => {
+            const found = game.pairsFound.includes(p.id);
+            return (
+              <li key={p.id} className="secret">
+                <b>{found ? p.name : '???'}</b>
+                <em>{found ? `${CAR[p.cars[0]].name} + ${CAR[p.cars[1]].name}, ${formatPercent(SECRET_EFFECT)} each` : p.hint}</em>
+              </li>
+            );
+          })}
+        </ul>
+        <p>A car can be part of one secret pair at a time.</p>
+      </section>
+      <section>
+        <h3>Variety</h3>
+        <p>Every different kind of car adds {formatPercent(TUNING.varietyPerType)} to the whole train. Guard Cars don’t count.</p>
+        <h3>Keys</h3>
+        <p className="keys"><kbd>←</kbd><kbd>→</kbd> pick a car · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move it · <kbd>U</kbd> upgrade · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> set off · <kbd>A</kbd> whole train</p>
+      </section>
+    </div>
+  );
+}
+
+const TABS: { id: Panel; name: string; icon: ReactNode }[] = [
+  { id: 'build', name: 'Build', icon: <BuildIcon /> },
+  { id: 'storage', name: 'Storage', icon: <StorageIcon /> },
+  { id: 'notebook', name: 'Notebook', icon: <BookIcon /> },
+];
+
+export function Tray() {
+  const { game, ui } = useGame();
+  const { drag } = ui;
+  if (drag) {
+    const fromTrain = 'id' in drag.source && game.train.some((c) => c.id === drag.car.id);
+    return (
+      <div className={`drop-area ${drag.over === null ? 'over' : ''}`} data-testid="drop-area">
+        {fromTrain ? 'Drop here to put it in storage' : 'Drop here to cancel'}
+      </div>
+    );
+  }
+  return (
+    <footer className={`tray ${ui.selected === null ? '' : 'beside'}`}>
+      {ui.panel && (
+        <div className="tray-panel panel" role="region" aria-label={TABS.find((t) => t.id === ui.panel)?.name}>
+          {ui.panel === 'build' && <Build />}
+          {ui.panel === 'storage' && <Storage />}
+          {ui.panel === 'notebook' && <Notebook />}
+        </div>
+      )}
+      <nav className="tabs">
+        {TABS.map((tab, i) => (
+          <button key={tab.id} className="tab panel" aria-pressed={ui.panel === tab.id} onClick={() => session.togglePanel(tab.id)}>
+            {tab.icon}{tab.name}
+            {tab.id === 'storage' && game.storage.length > 0 && <span className="count num">{game.storage.length}</span>}
+            <kbd>{i + 1}</kbd>
+          </button>
+        ))}
+        <span className="gap" />
+        <button className="tab panel" disabled={game.history.length === 0} onClick={() => session.undo()}><UndoIcon />Undo</button>
+        <button className="tab panel square" aria-label="Zoom out" onClick={() => session.zoomBy(0.8)}>−</button>
+        <button className="tab panel square" aria-label="Zoom in" onClick={() => session.zoomBy(1.25)}>+</button>
+        <button className="tab panel" aria-pressed={ui.showingAll} onClick={() => session.toggleAll()}>Whole train</button>
+      </nav>
+    </footer>
+  );
+}

@@ -177,6 +177,10 @@ export function previewPlacements(state: GameState, source: Source): Placement[]
   return result;
 }
 
+/** The cars on the train if `source` were dropped at `index`. Null if that isn't possible. */
+export const previewTrain = (state: GameState, source: Source, index: number): readonly Car[] | null =>
+  arrange(state, source, index)?.train ?? null;
+
 /** Change in total coins per second from storing a car. */
 export function previewStore(state: GameState, id: number): number {
   return trainReport(state.train.filter((c) => c.id !== id)).total - rateOf(state);
