@@ -14,5 +14,5 @@ Open https://kraktbott.github.io/longtrainhome/?dev=1 for a separate test save. 
 1. Did you keep rearranging without being asked?
 2. Were you ever confused about why a number changed?
 3. While dragging, each slot shows its exact effect. Did that help, or did it solve the puzzle for you?
-4. Does the new look feel right: sleek, calm, not cartoonish? What still feels off?
+4. Does the look feel right: sleek and calm, with warm sunset colors? What still feels off?
 5. Did it run smoothly on your computer?
