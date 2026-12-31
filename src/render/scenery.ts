@@ -91,7 +91,7 @@ export class Scenery {
     const mist = (y: number, h: number, alpha: number) => {
       const fade = new FillGradient({
         type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
-        colorStops: [{ offset: 0, color: 'rgba(250,238,226,0)' }, { offset: 1, color: `rgba(250,238,226,${alpha})` }],
+        colorStops: [{ offset: 0, color: 'rgba(255,226,214,0)' }, { offset: 1, color: `rgba(255,226,214,${alpha})` }],
       });
       this.back.addChild(new Graphics().rect(0, y, width, h).fill(fade));
     };
@@ -153,7 +153,7 @@ export class Scenery {
         const near = r();
         const x = r() * (TILE - 420);
         g.roundRect(x, 10 * unit + near * near * depth, (40 + near * 260) * unit, (1 + near * 1.6) * unit, unit)
-          .fill({ color: 0xffffff, alpha: 0.07 + r() * 0.13 });
+          .fill({ color: 0xfff1e4, alpha: 0.1 + r() * 0.2 });
       }
     });
     add(this.front, 1.02, shore - 3 * unit, (g) => {
