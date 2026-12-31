@@ -2,6 +2,12 @@
 
 Newest first. His words are never edited or deleted.
 
+## 2026-12-31, after seeing the first sunset colors
+
+> thats too much, tone it back a good amount
+
+**Done in milestone 1, waiting for his reaction.** About a third of the way from the calm gray version to the full sunset. Plain slate-violet buttons, no gradient button.
+
 ## 2026-12-31, after seeing the first sleek version
 
 > the coloring of the UI looks too gloomy and gray based on the screenshots. keep the modern sleek style but make colors a little more upbeat and enjoyable, think purple/orange sunsets, things like that and a little brighter overall. do not go crazy though, just small changes

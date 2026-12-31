@@ -365,9 +365,9 @@ Keep records in the save in a simple format so a leaderboard can be added later.
 - **Lighting:** a slow day-to-night cycle, about 12 minutes long, with dawn, gold afternoon, dusk, and moonlit night. Windows glow warmer as it darkens and spill light onto the ground.
 - **Depth:** at least five scenery layers moving at different speeds, with mist between the far ones. Still water in front.
 - **Motion:** slow and small. Cars sway gently and slightly out of step. Plants lean. Fish drift. A few quiet figures sit behind the glass.
-- **Mood:** upbeat and warm, never gray. Violet and orange sunsets are the reference for region 1, kept soft (Connor, December 31, 2026).
+- **Mood:** upbeat and warm, never gray. Violet and orange sunsets are the reference for region 1, but only as a hint: mostly pale and calm, warmest at the horizon (Connor, December 31, 2026).
 - **Color:** one limited palette per region and time of day. The scenery stays paler than the train so the train always stands out.
-- **Interface:** frosted glass panels with fine light edges, one violet accent, and one typeface. Glass must stay opaque enough for 4.5:1 text contrast, and turns solid for people who prefer reduced transparency. Bundle fonts with open licenses.
+- **Interface:** frosted glass panels with fine light edges, one quiet slate-violet accent, and one typeface. Glass must stay opaque enough for 4.5:1 text contrast, and turns solid for people who prefer reduced transparency. Bundle fonts with open licenses.
 - **Celebrations:** short and proportional. Small for an upgrade, medium for a level milestone, special for a legendary.
 - **Reduced motion:** turns off sway, camera movement, and particles.
 

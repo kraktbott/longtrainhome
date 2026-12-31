@@ -299,11 +299,11 @@ const observatory: Painter = (body, colors) => {
 
 /** Cars of one type stay in one color family, but no two are the same shade. */
 const SHADE: Partial<Record<CarKind, Shell>> = {
-  bakery: { light: 0xffdf9f, dark: 0xeba94d, deep: 0x8d6530 },
-  library: { light: 0x8b9ce6, dark: 0x4a56a8, deep: 0x323d68 },
-  observatory: { light: 0xc0aef5, dark: 0x7a62c4, deep: 0x453d74 },
-  aquarium: { light: 0xa2dcd6, dark: 0x479c9c, deep: 0x326264 },
-  workshop: { light: 0xdfa0de, dark: 0x9c58a6, deep: 0x583a5b },
+  bakery: { light: 0xf6d9a3, dark: 0xd9a357, deep: 0x8d6530 },
+  library: { light: 0x8798d0, dark: 0x475594, deep: 0x323d68 },
+  observatory: { light: 0xb7aae5, dark: 0x7262b0, deep: 0x453d74 },
+  aquarium: { light: 0xa3d2ce, dark: 0x4c9192, deep: 0x326264 },
+  workshop: { light: 0xd09ccb, dark: 0x8d5992, deep: 0x583a5b },
 };
 
 const PAINTERS: Record<CarKind, Painter> = {
