@@ -5,10 +5,10 @@ import { act, applyAway, arrive, newGame, type GameState } from '../core/game';
 import { session, useGame } from './session';
 
 /** A ready-made train for trying the puzzle, or for screenshots. */
-export function preset(kinds: readonly CarKind[], stops: number, slots: number, coins: number, level: number): GameState {
+export function preset(kinds: readonly CarKind[], stops: number, slots: number, coins: number, level: number | Record<string, number>): GameState {
   let state: GameState = { ...newGame(Date.now()), stops, slots, coins: 1e30 };
   for (const kind of kinds) state = act(state, { type: 'buy', kind }).state;
-  const raise = (c: GameState['train'][number]) => ({ ...c, level });
+  const raise = (c: GameState['train'][number]) => ({ ...c, level: typeof level === 'number' ? level : (level[c.kind] ?? 1) });
   return { ...state, coins, train: state.train.map(raise), storage: state.storage.map(raise) };
 }
 
@@ -16,8 +16,8 @@ const earning = CARS.filter((c) => c.base > 0).map((c) => c.kind);
 
 export const PRESETS: Record<string, () => GameState> = {
   'Five cars': () => preset(['greenhouse', 'tea', 'library', 'sleeper', 'bakery'], 4, 6, 25_000, 12),
-  'All ten, to arrange': () => preset(CARS.map((c) => c.kind), 22, 10, 60_000_000, 30),
-  'Twenty slots': () => preset([...earning, 'guard', ...earning, 'bakery', 'library'], 30, 20, 2_000_000_000, 60),
+  'All ten, to arrange': () => preset(CARS.map((c) => c.kind), 22, 10, 2_000_000, { tea: 72, sleeper: 68, greenhouse: 63, bakery: 62, library: 50, music: 44, workshop: 36, aquarium: 28, observatory: 12, guard: 1 }),
+  'Twenty slots': () => preset([...earning, 'guard', ...earning, 'bakery', 'library'], 30, 20, 120_000_000, { tea: 92, sleeper: 90, greenhouse: 86, bakery: 83, library: 73, music: 67, workshop: 60, aquarium: 55, observatory: 45, guard: 1 }),
 };
 
 function DevPanel() {
@@ -39,7 +39,7 @@ function DevPanel() {
         <button onClick={() => set({ ...game, slots: Math.min(TUNING.maxSlots, game.slots + 1) })}>+1 slot</button>
       </div>
       <div>
-        {[1, 10, 60].map((n) => <button key={n} aria-pressed={speed === n} onClick={() => { session.speed = n; setSpeed(n); }}>{n}× speed</button>)}
+        {[1, 10, 60, 120].map((n) => <button key={n} aria-pressed={speed === n} onClick={() => { session.speed = n; setSpeed(n); }}>{n}× speed</button>)}
         <button onClick={() => {
           const away = applyAway({ ...game, lastSeen: Date.now() - 8 * 3_600_000 }, Date.now());
           set(away.state);

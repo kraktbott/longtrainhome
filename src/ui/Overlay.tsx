@@ -38,16 +38,16 @@ function DropLabels() {
   const { drag } = ui;
   if (!drag) return null;
   const crowded = PITCH * session.scene.zoom < 84;
-  const best = Math.max(...drag.placements.map((p) => p.delta));
   return drag.placements.map((p) => {
     const over = drag.over === p.index;
     const tone = Math.abs(p.delta) < 0.05 ? 'flat' : p.delta > 0 ? 'up' : 'down';
-    const row = crowded ? (over ? 54 : p.index % 2 === 1 ? 24 : 0) : 0;
+    const row = crowded ? (over ? 54 : p.index % 2 === 1 ? 24 : 0) : over ? 36 : 0;
     const text = crowded && !over ? formatDelta(p.delta).replace('/s', '') : `${tone === 'up' ? '▲ ' : tone === 'down' ? '▼ ' : ''}${formatDelta(p.delta)}`;
     return (
       <Pin key={p.index} at={() => { const s = session.scene.toScreen(slotX(p.index), -152); return { x: s.x, y: s.y - row }; }} className={over ? 'front' : ''}>
-        <div className={`drop-label num ${tone} ${over ? 'over' : ''} ${crowded ? 'small' : ''} ${p.delta === best && p.delta > 0.05 ? 'best' : ''}`} data-testid="drop-label" data-index={p.index}>
+        <div className={`drop-label num ${tone} ${over ? 'over' : ''} ${crowded ? 'small' : ''}`} data-testid="drop-label" data-index={p.index}>
           {text}
+          {over && !p.replaces && <small>for the whole train</small>}
           {over && p.replaces && <small>swaps with {CAR[p.replaces.kind].name}, level {p.replaces.level}</small>}
         </div>
       </Pin>
@@ -58,7 +58,7 @@ function DropLabels() {
 function LinkLabels() {
   const { ui } = useGame();
   const train = session.shownTrain();
-  if (session.scene.zoom < 0.55) return null;
+  const tight = session.scene.zoom < 0.55;
   return trainReport(train).links.map((link, i) => {
     const a = train[i];
     const b = train[i + 1];
@@ -66,8 +66,8 @@ function LinkLabels() {
     const flash = ui.flashes.find((f) => (f.a === a.id && f.b === b.id) || (f.a === b.id && f.b === a.id));
     return (
       <Pin key={`${a.id}-${b.id}`} at={between(a.id, b.id, flash ? 128 : 48)}>
-        <div className={`link-label num ${link.kind} ${flash ? 'fresh' : ''}`} data-testid="link">
-          {flash && <em>{flash.text}</em>}{formatPercent(link.effect)}{flash && <small> each</small>}
+        <div className={`link-label num ${link.kind} ${flash ? 'fresh' : tight ? 'tight' : ''}`} data-testid="link">
+          {flash && <em>{flash.text}</em>}{tight && !flash ? formatPercent(link.effect).replace('%', '') : formatPercent(link.effect)}{flash && <small> each</small>}
         </div>
       </Pin>
     );
@@ -131,6 +131,21 @@ function EmptySlots() {
   });
 }
 
+/** Says how much of the train is out of view, and takes you there. */
+function MoreCars() {
+  const { ui } = useGame();
+  const { back, front } = session.scene.hidden();
+  const show = (count: number, side: 'back' | 'front') => count > 0 && !ui.drag && (
+    <button
+      className={`more panel num ${side}`} aria-label={`${count} more ${count === 1 ? 'car' : 'cars'} toward the ${side}`}
+      onClick={() => session.scene.panBy((side === 'back' ? 1 : -1) * window.innerWidth * 0.55)}
+    >{side === 'back' ? `‹ ${count} more` : `${count} more ›`}</button>
+  );
+  return <>{show(back, 'back')}{ui.selected === null && show(front, 'front')}</>;
+}
+
+export const TooltipLayer = () => <div className="overlay above"><Tooltip /></div>;
+
 export function Overlay() {
   return (
     <div className="overlay">
@@ -138,7 +153,7 @@ export function Overlay() {
       <Cars />
       <LinkLabels />
       <DropLabels />
-      <Tooltip />
+      <MoreCars />
     </div>
   );
 }

@@ -1,7 +1,6 @@
-import { TUNING } from '../content/tuning';
 import { trainReport } from '../core/economy';
 import { formatDelta, formatNumber, formatPercent, formatRate } from '../core/format';
-import { canStartTrip, cargoNow, nextUnlock } from '../core/game';
+import { canStartTrip, cargoNow, nextUnlock, tripLength } from '../core/game';
 import { CoinIcon, GearIcon } from './icons';
 import { session, useGame } from './session';
 
@@ -14,9 +13,11 @@ function Trip() {
   const { game } = useGame();
   const next = nextUnlock(game);
   const nextStop = game.stops + 1;
+  const length = tripLength(game);
+  const lasts = `${length / 60} ${length === 60 ? 'minute' : 'minutes'}`;
   if (game.tripElapsed !== null) {
-    const done = game.tripElapsed / TUNING.tripSeconds;
-    const left = clock(TUNING.tripSeconds - game.tripElapsed);
+    const done = game.tripElapsed / length;
+    const left = clock(length - game.tripElapsed);
     return (
       <div className="trip panel" data-testid="trip">
         <span>Stop {nextStop} in <b className="num">{left}</b></span>
@@ -31,7 +32,7 @@ function Trip() {
   return (
     <button className="trip trip-ready" data-testid="set-off" onClick={() => session.dispatch({ type: 'startTrip' })}>
       <b>Set off for stop {nextStop}</b>
-      <small>{next?.unlockStop === nextStop ? `3 minutes · unlocks the ${next.name}` : `3 minutes · cargo pays ${formatNumber(cargoNow(game))}`}</small>
+      <small>{next?.unlockStop === nextStop ? `${lasts} · unlocks the ${next.name}` : `${lasts} · cargo pays ${formatNumber(cargoNow(game))}`}</small>
     </button>
   );
 }

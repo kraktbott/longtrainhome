@@ -54,8 +54,8 @@ describe('neighbors', () => {
     const r = trainReport(cars('tea', 'greenhouse', 'bakery'));
     expect(r.cars.map((c) => c.neighborBonus)).toEqual([0.25, 0.5, 0.25]);
     expect(r.variety).toBeCloseTo(1.16);
-    expect(r.total).toBeCloseTo((1.25 + 15 * 1.5 + 60 * 1.25) * 1.16);
-    expect(r.totalWithoutNeighbors).toBeCloseTo(76 * 1.16);
+    expect(r.total).toBeCloseTo((1.25 + 15 * 1.5 + 45 * 1.25) * 1.16);
+    expect(r.totalWithoutNeighbors).toBeCloseTo(61 * 1.16);
   });
   test('two penalties halve a car', () => {
     expect(trainReport(cars('sleeper', 'music', 'library')).cars[1]?.neighborBonus).toBe(-0.5);

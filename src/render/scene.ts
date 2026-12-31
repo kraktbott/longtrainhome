@@ -48,6 +48,8 @@ export const slotX = (index: number): number => -(ENGINE_WIDTH / 2 + 8 + PITCH /
 
 export class Scene {
   reducedMotion = false;
+  /** True while the car panel covers the right side. */
+  panelOpen = false;
   private readonly app = new Application();
   private readonly scenery = new Scenery();
   private readonly world = new Container();
@@ -83,6 +85,7 @@ export class Scene {
       resizeTo: window, antialias: !lowQuality, autoDensity: true,
       resolution: lowQuality ? 0.5 : Math.min(window.devicePixelRatio || 1, 2), background: 0xc4d3c4, preference: 'webgl',
     });
+    if (lowQuality) this.app.ticker.maxFPS = 30;
     this.app.canvas.setAttribute('aria-hidden', 'true');
     parent.append(this.app.canvas);
     this.world.addChild(this.track.view, this.slotLayer, this.puffLayer, this.engine.root, this.carLayer, this.linkLayer, this.heldLayer);
@@ -177,9 +180,13 @@ export class Scene {
     return Math.max(0.8, Math.min(this.height / 720, 2));
   }
 
-  /** The whole-train view uses the full window. Otherwise the car panel's side stays clear. */
+  /** Space kept free on the right. */
   private get rightGoal(): number {
-    return this.camera.mode === 'all' ? 48 : RIGHT_SPACE;
+    if (this.panelOpen) return RIGHT_SPACE;
+    if (this.camera.mode === 'all') return 48;
+    // A short train always leaves room, so it doesn't jump when the panel opens. A long one uses the space.
+    const length = (ENGINE_FRONT - this.tail) * 0.66 * this.base;
+    return length < this.width - RIGHT_SPACE - LEFT_SPACE ? RIGHT_SPACE : 96;
   }
 
   private get clearWidth(): number {
@@ -250,6 +257,18 @@ export class Scene {
     return { x: this.screenX(worldX), y: this.railY + worldY * this.camera.zoom };
   }
 
+  /** How many cars are out of view toward the back (left) and the front (right). */
+  hidden(): { back: number; front: number } {
+    let back = 0;
+    let front = 0;
+    this.view.cars.forEach((_, i) => {
+      const x = this.screenX(slotX(i));
+      if (x < 20) back += 1;
+      if (x > this.width - 20) front += 1;
+    });
+    return { back, front };
+  }
+
   carPosition(id: number): { x: number; y: number } | null {
     const node = this.nodes.get(id);
     return node ? this.toScreen(node.x, node.y) : null;
@@ -274,7 +293,7 @@ export class Scene {
   private layout(): void {
     this.width = this.app.screen.width;
     this.height = this.app.screen.height;
-    this.railY = Math.round(this.height * 0.6);
+    this.railY = Math.round(this.height * 0.57);
     this.scenery.resize(this.width, this.height, this.railY);
     this.clampCamera();
     this.camera.x = this.camera.goalX;

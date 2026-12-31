@@ -48,7 +48,7 @@ You run a cozy train that never stops growing. It starts as an engine and one te
 The train is always in one of two states:
 
 - **Slow Line 🔒:** the default between trips. The train rolls along a safe, scenic route and earns normal coins. There are no stops, cargo, encounters, or finds. The player can stay here as long as they like.
-- **Trip:** starts when the player picks a route card. It lasts 3 minutes and ends at a stop with rewards. The train then returns to the Slow Line without pausing.
+- **Trip:** starts when the player picks a route card. It lasts 3 minutes (the first two last 1 and 2 minutes) and ends at a stop with rewards. The train then returns to the Slow Line without pausing.
 
 A small "Choose a route" button glows softly when a trip is available. It never blocks the screen.
 
@@ -92,10 +92,10 @@ There is no tutorial screen. Each step appears when it becomes relevant, as one 
 | 0:00 | The train is already rolling. The player has 30 coins and one glowing slot. They buy a Tea Car. |
 | 0:30 | Coins tick up. The first upgrade is affordable. |
 | 1:00–2:00 | The Sleeper is affordable. The player sees that Food and Quiet have no effect on each other. |
-| About 2:00 | The first route cards appear. All are Gentle. |
-| About 5:00 | First arrival. The first find is always Window Boxes, which leads into decorating. The Greenhouse unlocks. |
-| About 5:30 | Greenhouse beside Tea Car gives the first neighbor bonus, with a visible glowing link. |
-| About 8:00 | Second arrival. The Bakery unlocks, so there is now a real layout choice. |
+| About 1:30 | The first route cards appear. All are Gentle. |
+| About 2:30 | First arrival. The first find is always Window Boxes, which leads into decorating. The Greenhouse unlocks. |
+| About 3:00 | Greenhouse beside Tea Car gives the first neighbor bonus, with a visible glowing link. |
+| About 4:30 | Second arrival. The Bakery unlocks, so there is now a real layout choice. |
 
 **Target:** a new player places a car within 30 seconds and earns a neighbor bonus within 7 minutes, without outside help.
 
@@ -160,6 +160,7 @@ The simulation covered neighbor bonuses, variety, guards, and earnings while awa
 
 - **Cars must unlock by stops, not coins alone.** Otherwise one night away buys the last several cars at once.
 - **The variety bonus is needed.** Without it, the early cars all vanish from the best trains by the end of the region.
+- **Most car types must earn a real share.** With steeper base earnings, the two newest cars made 95% of the income and the rest of the layout didn't matter. At least six types should each earn 3% or more in the strongest train.
 - **Layout must matter without being mandatory.** The best layouts earned about 1.6× the coins of the same train with no neighbor bonuses, but finished the region only slightly sooner. That is intended for a cozy game.
 
 ### Large numbers
@@ -176,14 +177,14 @@ Show full numbers below 10,000, then 12.3K, 4.56M, 7.89B, 1.23T. After trillions
 | --- | --- | --- | --- | --- |
 | Tea Car | Food | 0 | 30 | 1 |
 | Sleeper | Quiet | 0 | 150 | 4 |
-| Greenhouse | Nature | 1 | 800 | 15 |
-| Bakery | Food | 2 | 4,000 | 60 |
+| Greenhouse | Nature | 1 | 600 | 15 |
+| Bakery | Food | 2 | 4,000 | 45 |
 | Guard Car | Neutral | 3 | 5,000 | 0 |
-| Library | Quiet | 4 | 20,000 | 220 |
-| Music Car | Lively | 7 | 100,000 | 850 |
-| Workshop | Lively | 11 | 500,000 | 3,200 |
-| Aquarium | Nature | 16 | 2,500,000 | 12,000 |
-| Observatory | Quiet | 22 | 12,000,000 | 45,000 |
+| Library | Quiet | 4 | 20,000 | 100 |
+| Music Car | Lively | 7 | 100,000 | 220 |
+| Workshop | Lively | 11 | 500,000 | 480 |
+| Aquarium | Nature | 16 | 2,500,000 | 1,050 |
+| Observatory | Quiet | 22 | 12,000,000 | 2,300 |
 
 The engine is always at the front. It has no type and does not use a slot.
 
@@ -388,7 +389,7 @@ All sound is generated in the browser 🔒.
 
 ## 12. Progression beyond region 1
 
-Reaching a new region takes a stop count and a coin toll. For region 2, that is **30 stops and 1 billion coins**. The toll is spent.
+Reaching a new region takes a stop count and a coin toll. For region 2, that is **30 stops and 100 million coins**. The toll is spent.
 
 In version one, reaching that point shows the region 2 arrival gate and a "the line continues soon" message. Region 1 stays playable.
 
@@ -467,6 +468,7 @@ Build one region at a time in the order above. Each region is its own milestone 
 | Stability | No errors in the console during a 30-minute session |
 | Balance | Region 1 takes 5–8 simulated 15-minute sessions |
 | Layout value | A strong layout earns 1.4–1.8× the coins of the same train with no neighbor bonuses |
+| Shared weight | At least 6 car types each earn 3% or more in the strongest train |
 | Variety | Every earning car type appears in the strongest late-region trains |
 
 ---

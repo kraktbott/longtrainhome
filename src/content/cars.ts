@@ -28,14 +28,14 @@ export interface CarSpec {
 export const CARS: readonly CarSpec[] = [
   { kind: 'tea', name: 'Tea Car', type: 'food', unlockStop: 0, price: 30, base: 1, blurb: 'The kettle is always on.' },
   { kind: 'sleeper', name: 'Sleeper', type: 'quiet', unlockStop: 0, price: 150, base: 4, blurb: 'Six bunks and one shared snore.' },
-  { kind: 'greenhouse', name: 'Greenhouse', type: 'nature', unlockStop: 1, price: 800, base: 15, blurb: 'Tomatoes with a window seat.' },
-  { kind: 'bakery', name: 'Bakery', type: 'food', unlockStop: 2, price: 4_000, base: 60, blurb: 'You can smell it three cars away.' },
+  { kind: 'greenhouse', name: 'Greenhouse', type: 'nature', unlockStop: 1, price: 600, base: 15, blurb: 'Tomatoes with a window seat.' },
+  { kind: 'bakery', name: 'Bakery', type: 'food', unlockStop: 2, price: 4_000, base: 45, blurb: 'You can smell it three cars away.' },
   { kind: 'guard', name: 'Guard Car', type: 'neutral', unlockStop: 3, price: 5_000, base: 0, blurb: 'A lantern, a whistle, and a very good dog.' },
-  { kind: 'library', name: 'Library', type: 'quiet', unlockStop: 4, price: 20_000, base: 220, blurb: 'Late fees are paid in biscuits.' },
-  { kind: 'music', name: 'Music Car', type: 'lively', unlockStop: 7, price: 100_000, base: 850, blurb: 'The piano is bolted down. Mostly.' },
-  { kind: 'workshop', name: 'Workshop', type: 'lively', unlockStop: 11, price: 500_000, base: 3_200, blurb: 'Fixes anything, loudly.' },
-  { kind: 'aquarium', name: 'Aquarium', type: 'nature', unlockStop: 16, price: 2_500_000, base: 12_000, blurb: 'The fish think they are the ones moving.' },
-  { kind: 'observatory', name: 'Observatory', type: 'quiet', unlockStop: 22, price: 12_000_000, base: 45_000, blurb: 'Best seats in the galaxy.' },
+  { kind: 'library', name: 'Library', type: 'quiet', unlockStop: 4, price: 20_000, base: 100, blurb: 'Late fees are paid in biscuits.' },
+  { kind: 'music', name: 'Music Car', type: 'lively', unlockStop: 7, price: 100_000, base: 220, blurb: 'The piano is bolted down. Mostly.' },
+  { kind: 'workshop', name: 'Workshop', type: 'lively', unlockStop: 11, price: 500_000, base: 480, blurb: 'Fixes anything, loudly.' },
+  { kind: 'aquarium', name: 'Aquarium', type: 'nature', unlockStop: 16, price: 2_500_000, base: 1_050, blurb: 'The fish think they are the ones moving.' },
+  { kind: 'observatory', name: 'Observatory', type: 'quiet', unlockStop: 22, price: 12_000_000, base: 2_300, blurb: 'Best seats in the galaxy.' },
 ];
 
 export const CAR: Readonly<Record<CarKind, CarSpec>> = Object.fromEntries(

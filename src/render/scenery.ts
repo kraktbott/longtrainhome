@@ -156,7 +156,7 @@ export class Scenery {
           .fill({ color: 0xffffff, alpha: 0.07 + r() * 0.13 });
       }
     });
-    add(this.front, 1.02, shore + 2 * unit, (g) => {
+    add(this.front, 1.02, shore - 3 * unit, (g) => {
       const r = scatter(5);
       for (let i = 0; i < 26; i += 1) {
         const start = r() * (TILE - 160);
@@ -167,7 +167,7 @@ export class Scenery {
         }
       }
       g.stroke({ width: 1.3 * unit, color: C.reeds, cap: 'round' });
-      ridge(g, wave([[5, 1.200 * unit, 0], [11, 0.8 * unit, 1]]), C.bank, 5 * unit);
+      ridge(g, wave([[5, 1.200 * unit, 0], [11, 0.8 * unit, 1]]), C.bank, 7 * unit);
     });
   }
 

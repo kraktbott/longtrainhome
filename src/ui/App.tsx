@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CarPanel } from './CarPanel';
 import { Dialogs } from './Dialogs';
 import DevPanel from './DevPanel';
-import { Overlay } from './Overlay';
+import { Overlay, TooltipLayer } from './Overlay';
 import { session } from './session';
 import { TopBar } from './TopBar';
 import { Tray } from './Tray';
@@ -116,6 +116,7 @@ export function App() {
       <TopBar />
       <CarPanel />
       <Tray />
+      <TooltipLayer />
       <Dialogs />
       {session.dev && <DevPanel />}
       <SmallScreen />

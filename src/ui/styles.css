@@ -125,9 +125,10 @@ kbd { font: 600 11px 'Figtree Variable', sans-serif; border: 1px solid currentCo
 .beside .tray-panel { max-width: calc(100% - 328px); }
 .cards { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; }
 .card { flex: none; width: 102px; padding: 6px 7px 8px; border-radius: 16px; background: rgb(255 255 255 / 0.42); border: 1px solid transparent; transition: background 0.18s; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
-.card img { width: 74px; height: 72px; pointer-events: none; }
+.card img { width: 64px; height: 62px; pointer-events: none; }
 .card h3 { font-size: 14px; }
-.card .own { color: var(--soft); font-size: 12px; }
+.card .full { color: #7c3f22; font-weight: 650; }
+.card .own { white-space: nowrap; color: var(--soft); font-size: 12px; }
 .card .buy, .card .plain { width: 100%; padding: 5px 4px; margin-top: auto; }
 .card.ready { cursor: grab; }
 .card.ready:hover { background: rgb(255 255 255 / 0.85); }
@@ -135,7 +136,7 @@ kbd { font: 600 11px 'Figtree Variable', sans-serif; border: 1px solid currentCo
 .card.picked { border-color: var(--accent); }
 .card.locked { opacity: 0.95; background: transparent; border: 1px solid var(--rule); }
 .card.locked img { filter: grayscale(1) brightness(0.55) opacity(0.45); }
-.slot-art { width: 62px; height: 56px; margin: 8px 0; border: 1.5px solid var(--rule); border-radius: 14px; display: grid; place-items: center; font-size: 26px; color: var(--soft); }
+.slot-art { width: 62px; height: 50px; margin: 6px 0; border: 1.5px solid var(--rule); border-radius: 14px; display: grid; place-items: center; font-size: 26px; color: var(--soft); }
 .wanted .slot-art { border-color: var(--accent); color: var(--accent); }
 .empty { padding: 14px 16px; max-width: 440px; }
 .notebook { display: flex; gap: 30px; padding: 6px 10px; }
@@ -149,6 +150,8 @@ kbd { font: 600 11px 'Figtree Variable', sans-serif; border: 1px solid currentCo
 .drop-area { position: fixed; left: 16px; right: 16px; bottom: 14px; height: 108px; border: 1.5px solid rgb(255 255 255 / 0.6); border-radius: 24px; background: rgb(31 42 63 / 0.55); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: #fff; font-weight: 650; font-size: 17px; display: grid; place-items: center; pointer-events: none; }
 .drop-area.over { background: rgb(31 42 63 / 0.88); border-color: #fff; }
 
+
+.card.locked .own, .slot-card .own { white-space: normal; }
 /* Things attached to the train */
 .overlay { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .pin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
@@ -167,7 +170,6 @@ kbd { font: 600 11px 'Figtree Variable', sans-serif; border: 1px solid currentCo
 .link-label em { font-style: normal; font-weight: 600; margin-right: 6px; }
 .drop-label { background: rgb(255 255 255 / 0.95); font-weight: 700; font-size: 12.5px; padding: 2px 9px; border-radius: 99px; border: 1.5px solid transparent; }
 .drop-label.small { font-size: 11.5px; padding: 1px 5px; }
-.drop-label.best { border-color: var(--good); }
 .drop-label.up { color: var(--good); }
 .drop-label.down { color: var(--bad); }
 .drop-label.flat { color: var(--soft); }
@@ -175,6 +177,11 @@ kbd { font: 600 11px 'Figtree Variable', sans-serif; border: 1px solid currentCo
 .drop-label.over.up { color: #a9e8c4; }
 .drop-label.over.down { color: #ffc2c6; }
 .drop-label small { display: block; color: #dbe1ea; font-weight: 550; }
+.above { z-index: 4; }
+.more { position: absolute; top: 57%; margin-top: -58px; pointer-events: auto; height: 36px; padding: 0 14px; border-radius: 99px; font-weight: 650; z-index: 3; }
+.more.back { left: 12px; }
+.more.front { right: 12px; }
+.link-label.tight { font-size: 10.5px; padding: 0 4px; }
 .tooltip { background: var(--glass-strong); padding: 14px 17px; width: 252px; white-space: normal !important; }
 .tooltip > small { color: var(--soft); }
 
