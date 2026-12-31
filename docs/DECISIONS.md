@@ -2,6 +2,9 @@
 
 Newest first.
 
+- **2026-12-31. The landscape is painted in code, once, at load.** Hundreds of brush strokes per layer go onto off-screen pictures that then slide past. Rich texture, almost no cost per frame.
+- **2026-12-31. The cars get soft washes of paint, not brush strokes.** Strokes on the shells looked like wood grain and lost the sleek look.
+- **2026-12-31. The reflection is the real train drawn a second time, at a third of the size.** It always matches the train, and the stretching softens it. Off in `?quality=low`.
 - **2026-12-31. Flattened car earnings (Observatory 45,000 to 2,300, and the others in step).** The review found one car earned 74% of the income, so arranging the rest didn't matter. Now 6–7 types each earn 3% or more, with layout worth 1.68×. The simulator checks this.
 - **2026-12-31. Region toll cut from 1B to 100M** to match the new earnings.
 - **2026-12-31. The first two trips last 1 and 2 minutes.** Until the Greenhouse arrives, order has no effect at all. The first neighbor bonus now comes at about 3 minutes instead of 5.

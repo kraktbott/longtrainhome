@@ -165,6 +165,9 @@ function paintMeadow(): Texture {
 function paintBank(): Texture {
   return picture(TILE, 44, (c) => {
     const r = seeded(5);
+    // A solid strip under the loose strokes, so water never shows through above the edge.
+    c.fillStyle = css(mix(C.bank, C.meadowBottom, 0.3));
+    c.fillRect(0, 32, TILE, 6);
     for (let i = 0; i < 420; i += 1) {
       const x = r() * TILE;
       const own = Math.floor(r() * 1e6) + 1;
