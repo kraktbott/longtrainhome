@@ -361,10 +361,12 @@ Keep records in the save in a simple format so a leaderboard can be added later.
 **Sleek, calm, and modern.** Connor's direction, December 31, 2026: less cartoonish, more like a sleek modern interface, with a touch of glassmorphism. Our own look, not a copy of anyone's.
 
 - **Shape language:** smooth streamlined shells, tinted glass, and fine lines. Nothing literal or jokey: no faces, no cars shaped like objects. Each car needs a roofline that is recognizable at small size with color removed.
+- **Surface:** painterly, like an illustrated print: soft texture, light grain, and looser edges in the landscape. Car shells stay smooth, with only a faint wash of paint (Connor, December 31, 2026).
+- **Soft depth:** still a flat side view, with rounded shading, shadows under the train, and its reflection in the water.
 - **Car color:** soft but bright, and shared by type: clay for Food, slate blue for Quiet, sage for Nature, rose for Lively, graphite for Neutral.
 - **Lighting:** a slow day-to-night cycle, about 12 minutes long, with dawn, gold afternoon, dusk, and moonlit night. Windows glow warmer as it darkens and spill light onto the ground.
 - **Depth:** at least five scenery layers moving at different speeds, with mist between the far ones. Still water in front.
-- **Motion:** slow and small. Cars sway gently and slightly out of step. Plants lean. Fish drift. A few quiet figures sit behind the glass.
+- **Motion:** slow and small. Cars sway gently and slightly out of step. Plants lean. Fish drift. Water shimmers, mist drifts, lamps flicker gently, and now and then a few birds cross. A few quiet figures sit behind the glass.
 - **Mood:** upbeat and warm, never gray. Violet and orange sunsets are the reference for region 1, but only as a hint: mostly pale and calm, warmest at the horizon (Connor, December 31, 2026).
 - **Color:** one limited palette per region and time of day. The scenery stays paler than the train so the train always stands out.
 - **Interface:** frosted glass panels with fine light edges, one quiet slate-violet accent, and one typeface. Glass must stay opaque enough for 4.5:1 text contrast, and turns solid for people who prefer reduced transparency. Bundle fonts with open licenses.

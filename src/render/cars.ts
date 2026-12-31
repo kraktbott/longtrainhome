@@ -1,6 +1,7 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { CAR, type CarKind } from '../content/cars';
-import { blend, SHELL, TRAIN as T } from './palette';
+import { brushFill, glow, steam } from './paint';
+import { blend, rounded, SHELL, TRAIN as T } from './palette';
 
 /** Distance between car centers in world units. Every car has the same footprint. */
 export const PITCH = 146;
@@ -23,18 +24,42 @@ const FLOOR = -22;
 
 const shape = (parent: Container): Graphics => parent.addChild(new Graphics());
 
-/** Fills the current path as a softly lit shell with a thin bright edge. */
+/** Fills the current path as a rounded, brushed shell with a thin bright edge. */
 function shell(g: Graphics, path: (g: Graphics) => Graphics, colors: Shell): void {
-  path(g).fill(blend(colors.light, colors.dark));
-  path(g).stroke({ width: 1.2, color: 0xffffff, alpha: 0.38, alignment: 1 });
+  path(g).fill(rounded(colors.light, colors.dark));
+  path(g).fill(brushFill());
+  path(g).stroke({ width: 1.6, color: colors.deep, alpha: 0.2, alignment: 1 });
+  path(g).stroke({ width: 1, color: 0xffffff, alpha: 0.32, alignment: 1 });
 }
 
 /** Tinted glass, dark above and warm below where the lamps are. */
 function glass(g: Graphics, x: number, y: number, w: number, h: number, r: number): void {
   g.roundRect(x, y, w, h, r).fill(blend(0x3b4860, 0x8d8286, 0xffdba8));
   g.roundRect(x, y, w, h, r).stroke({ width: 1, color: 0xffffff, alpha: 0.35 });
+  // A slanted reflection across the pane, and a shadow where the frame overhangs it.
+  if (w > 40) g.poly([x + w * 0.58, y + 1, x + w * 0.74, y + 1, x + w * 0.62, y + h - 1, x + w * 0.46, y + h - 1]).fill({ color: 0xffffff, alpha: 0.1 });
+  g.roundRect(x + 1, y + 1, w - 2, 4, Math.min(r, 3)).fill({ color: T.ink, alpha: 0.28 });
   if (w > 14) g.moveTo(x + r, y + 2.4).lineTo(x + w - r, y + 2.4).stroke({ width: 1.2, color: 0xffffff, alpha: 0.4, cap: 'round' });
 }
+
+/** A soft shadow that grounds the car, and the light its windows spill on the track. */
+function grounding(parent: Container, width: number): Sprite {
+  const shadow = parent.addChild(new Sprite(steam()));
+  shadow.anchor.set(0.5);
+  shadow.tint = 0x2b2f55;
+  shadow.alpha = 0.5;
+  shadow.position.set(0, 5);
+  shadow.scale.set((width * 1.3) / 128, 0.17);
+  const spill = parent.addChild(new Sprite(glow()));
+  spill.anchor.set(0.5);
+  spill.tint = T.warm;
+  spill.position.set(0, 10);
+  spill.scale.set((width * 1.1) / 128, 0.2);
+  return spill;
+}
+
+/** Lamps that breathe rather than blink. */
+const flicker = (t: number): number => 0.42 + Math.sin(t * 1.3) * 0.05 + Math.sin(t * 3.7 + 1) * 0.03;
 
 /** A quiet figure behind the glass. */
 function passenger(parent: Container, x: number, y: number, phase: number): Motion {
@@ -277,7 +302,8 @@ const observatory: Painter = (body, colors) => {
   scope.roundRect(48, -6, 9, 12, 3).fill(T.ink);
   scope.position.set(8, -80);
   const g = shape(body);
-  g.arc(0, -66, 44, Math.PI, 0).closePath().fill(blend(0xfdfcfa, 0xc4cbdb));
+  g.arc(0, -66, 44, Math.PI, 0).closePath().fill(blend(0xffffff, 0xf4f1f4, 0xd3d2e2, 0xb0b3cc));
+  g.arc(0, -66, 44, Math.PI, 0).closePath().fill(brushFill());
   g.moveTo(5, -109.500).quadraticCurveTo(14, -108, 20, -105).quadraticCurveTo(29, -88, 30, -66).lineTo(13, -66).quadraticCurveTo(12, -92, 5, -109.500).closePath().fill(blend(0x2d3658, 0x515f8e));
   g.moveTo(-34, -78).quadraticCurveTo(-27, -98, -11, -104).stroke({ width: 2.4, color: 0xffffff, alpha: 0.95, cap: 'round' });
   shell(g, (p) => p.roundRect(L, -68, CAR_WIDTH, 68 + FLOOR, 12), colors);
@@ -322,6 +348,7 @@ const coupler = (parent: Container): void => {
 
 export function createCar(kind: CarKind, phase = 0): CarView {
   const root = new Container();
+  const spill = grounding(root, CAR_WIDTH);
   coupler(root);
   const spin = wheels(root, [-44, -24, 24, 44]);
   const body = root.addChild(new Container());
@@ -330,6 +357,7 @@ export function createCar(kind: CarKind, phase = 0): CarView {
   const animate = (time: number, roll: number) => {
     spin(roll);
     for (const m of motions) m(time + phase);
+    spill.alpha = flicker(time + phase);
   };
   animate(0, 0);
   return { root, body, animate };
@@ -340,12 +368,14 @@ export const ENGINE_WIDTH = 176;
 /** A smooth pearl nose, facing right. Its center is the world origin. */
 export function createEngine(): CarView {
   const root = new Container();
+  const spill = grounding(root, ENGINE_WIDTH);
   const spin = wheels(root, [-62, -42, 28, 48]);
   const body = root.addChild(new Container());
   const g = shape(body);
   const hull = (p: Graphics) => p.moveTo(-86, FLOOR + 8).lineTo(-86, -78).quadraticCurveTo(-86, -90, -74, -90).lineTo(8, -90)
     .bezierCurveTo(52, -90, 86, -58, 97, -30).quadraticCurveTo(101, -14, 88, -14).closePath();
-  hull(g).fill(blend(0xffffff, 0xeef0f3, 0xb7c0cc));
+  hull(g).fill(blend(0xffffff, 0xfdfbf8, 0xeceaf0, 0xc5c6d6, 0xb0b4c8));
+  hull(g).fill(brushFill());
   hull(g).stroke({ width: 1.2, color: 0xffffff, alpha: 0.8 });
   g.moveTo(-86, -34).lineTo(95, -34).quadraticCurveTo(101, -14, 88, -14).lineTo(-86, -14).closePath().fill(blend(T.skirt, T.ink));
   g.moveTo(-86, -37).lineTo(93.500, -37).stroke({ width: 2.4, color: T.amber });
@@ -358,6 +388,7 @@ export function createEngine(): CarView {
   const animate = (time: number, roll: number) => {
     spin(roll);
     for (const p of people) p(time);
+    spill.alpha = flicker(time);
   };
   animate(0, 0);
   return { root, body, animate };

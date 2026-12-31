@@ -2,6 +2,18 @@
 
 Newest first. His words are never edited or deleted.
 
+## 2026-12-31, after the toned-back colors
+
+> I want graphics improved overall. ask me 4 clarifying questions about this before implementing
+
+His answers:
+- What to improve most: the train cars, the landscape, light and effects (not the interface)
+- Detail: painterly, "Soft texture and grain with looser edges, like an illustrated print"
+- Depth: soft depth, "Still a flat side view, with rounded shading, shadows under the train, and its reflection in the water"
+- Motion: calm but alive, "Slow water shimmer, drifting mist, a few birds, swaying grass, and flickering lamps"
+
+**Done in milestone 1, waiting for his reaction.** Brush-painted sky, hills, trees, grass, flowers, and water. Rounded shading, soft shadows, lamp light on the track, and the train's reflection. Birds, mist, reeds, and ripples move slowly. Colors and interface unchanged.
+
 ## 2026-12-31, after seeing the first sunset colors
 
 > thats too much, tone it back a good amount

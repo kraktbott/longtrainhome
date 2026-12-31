@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Sprite } from 'pixi.js';
+import { Application, Container, Graphics, Matrix, RenderTexture, Sprite, TilingSprite } from 'pixi.js';
 import { CARS, type CarKind } from '../content/cars';
 import type { Link } from '../core/economy';
 import type { Car } from '../core/game';
@@ -6,7 +6,8 @@ import {
   CAR_WIDTH, CHIMNEY, createCar, createEmptySlot, createEngine, ENGINE_WIDTH, PITCH, type CarView,
 } from './cars';
 import { LINK } from './palette';
-import { createTrack, glow, Scenery, steam } from './scenery';
+import { fadeUp, glow, grain, paintAt, steam } from './paint';
+import { createTrack, Scenery } from './scenery';
 
 export interface TrainView {
   /** Front to back, including a car being tried out by a drag. */
@@ -51,8 +52,12 @@ export class Scene {
   /** True while the car panel covers the right side. */
   panelOpen = false;
   private readonly app = new Application();
-  private readonly scenery = new Scenery();
-  private readonly world = new Container();
+  private readonly scenery: Scenery;
+  /** Never moves, so the train inside it can be drawn a second time for the reflection. */
+  private readonly worldHolder = new Container();
+  private readonly world = this.worldHolder.addChild(new Container());
+  private reflection: { texture: RenderTexture; view: Sprite; fade: Container } | null = null;
+  private readonly paper = new TilingSprite({ texture: grain(), width: 1, height: 1 });
   private readonly slotLayer = new Container();
   private readonly carLayer = new Container();
   private readonly linkLayer = new Container();
@@ -80,16 +85,22 @@ export class Scene {
   /** x is the world position shown at the right edge of the clear area. */
   private readonly camera = { x: ENGINE_FRONT, zoom: 1, goalX: ENGINE_FRONT, goalZoom: 1, mode: 'auto' as 'auto' | 'all' | 'free' };
 
-  async start(parent: HTMLElement, lowQuality = false): Promise<void> {
+  constructor(private readonly lowQuality: boolean) {
+    paintAt(lowQuality ? 0.4 : 1);
+    this.scenery = new Scenery(lowQuality);
+  }
+
+  async start(parent: HTMLElement): Promise<void> {
+    const { lowQuality } = this;
     await this.app.init({
       resizeTo: window, antialias: !lowQuality, autoDensity: true,
-      resolution: lowQuality ? 0.5 : Math.min(window.devicePixelRatio || 1, 2), background: 0xc4d3c4, preference: 'webgl',
+      resolution: lowQuality ? 0.5 : Math.min(window.devicePixelRatio || 1, 2), background: 0xc4c6de, preference: 'webgl',
     });
     if (lowQuality) this.app.ticker.maxFPS = 30;
     this.app.canvas.setAttribute('aria-hidden', 'true');
     parent.append(this.app.canvas);
     this.world.addChild(this.track.view, this.slotLayer, this.puffLayer, this.engine.root, this.carLayer, this.linkLayer, this.heldLayer);
-    this.app.stage.addChild(this.scenery.back, this.world, this.scenery.front);
+    this.app.stage.addChild(this.scenery.back, this.worldHolder, this.scenery.front, this.paper);
     this.app.renderer.on('resize', () => this.layout());
     this.layout();
     this.app.ticker.add((ticker) => this.frame(Math.min(ticker.elapsedMS / 1000, 0.1), ticker.elapsedMS / 1000));
@@ -295,9 +306,43 @@ export class Scene {
     this.height = this.app.screen.height;
     this.railY = Math.round(this.height * 0.57);
     this.scenery.resize(this.width, this.height, this.railY);
+    this.paper.visible = !this.lowQuality;
+    this.paper.setSize(this.width, this.height);
+    this.setUpReflection();
     this.clampCamera();
     this.camera.x = this.camera.goalX;
     this.camera.zoom = this.camera.goalZoom;
+  }
+
+  private setUpReflection(): void {
+    this.reflection?.view.destroy();
+    this.reflection?.texture.destroy(true);
+    this.reflection?.fade.destroy({ children: true });
+    this.reflection = null;
+    if (this.lowQuality) return;
+    // A third of full size, stretched back up, is soft the way water is.
+    const texture = RenderTexture.create({ width: Math.ceil(this.width / 3), height: Math.ceil(this.railY * 0.2), antialias: true });
+    const view = this.scenery.mirror.addChild(new Sprite(texture));
+    view.scale.set(3, -2.55);
+    view.position.set(0, this.scenery.shore + texture.height * 2.55 - 3 * this.base);
+    view.alpha = 0.5;
+    // A blend mode only counts on something inside the container being drawn.
+    const fade = new Container();
+    const eraser = fade.addChild(new Sprite(fadeUp()));
+    eraser.blendMode = 'erase';
+    eraser.setSize(texture.width, texture.height);
+    this.reflection = { texture, view, fade };
+  }
+
+  /** Draws the train again, upside down in the water. */
+  private reflect(): void {
+    if (!this.reflection) return;
+    const { texture, fade } = this.reflection;
+    this.app.renderer.render({
+      container: this.worldHolder, target: texture, clear: true, clearColor: [0, 0, 0, 0],
+      transform: new Matrix().scale(1 / 3, 1 / 3).translate(0, texture.height - this.railY / 3),
+    });
+    this.app.renderer.render({ container: fade, target: texture, clear: false });
   }
 
   private addPuff(x: number, y: number, vx: number, vy: number, life: number, size: number, spark = false): void {
@@ -327,11 +372,12 @@ export class Scene {
     this.world.scale.set(c.zoom);
     this.world.position.set(this.screenX(0), this.railY);
 
-    this.scenery.update(this.distance, this.time);
+    this.scenery.update(this.distance, this.time, this.reducedMotion);
     this.track.update(this.roll);
     this.moveCars(dt);
     this.moveLinks(dt);
     this.movePuffs(dt);
+    this.reflect();
   }
 
   private edgePan(dt: number): void {

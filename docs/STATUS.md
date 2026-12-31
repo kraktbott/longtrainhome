@@ -4,6 +4,7 @@
 
 ## Works
 - All rules for milestone 1 in `src/core`, with versioned saves
+- Painted landscape, soft shading and shadows, the train's reflection, and slow ambient motion
 - Train scene, building, drag and drop with live previews, undo, storage, secret pairs, notebook
 - Plain Gentle trips with one button, so cars can unlock (no route cards, encounters, or finds yet)
 - Earnings while away, export and import, protection against two open windows
@@ -21,7 +22,7 @@
 - Guard Cars do nothing until encounters exist. The shop says "Not needed yet."
 - Playing in one sitting with random layouts and few slots takes about 170 minutes to finish the region.
 - No sound yet.
-- Real frame rate, and the cost of glass blur, haven't been measured on a normal computer. Script time is about 2 ms per frame with 20 cars. `?quality=low` turns blur off.
+- Real frame rate, and the cost of glass blur and the reflection, haven't been measured on a normal computer. Script time is about 3 ms per frame with 20 cars. `?quality=low` turns blur and the reflection off.
 - Tested only in Chrome. Firefox and Safari are untested.
 
 ## Needs Connor
