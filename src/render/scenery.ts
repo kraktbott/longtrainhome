@@ -1,5 +1,5 @@
 import { Container, FillGradient, Graphics, Sprite, Texture } from 'pixi.js';
-import { SCENE as C, SKY } from './palette';
+import { blend, SCENE as C, SKY } from './palette';
 
 /** Scenery repeats after this many pixels. Every hill wave fits it a whole number of times. */
 const TILE = 2880;
@@ -41,29 +41,16 @@ function repeating(paint: (g: Graphics) => void, width: number): Container {
   return view;
 }
 
-function roundTree(g: Graphics, x: number, y: number, s: number, dark: number, lit: number): void {
-  g.roundRect(x - 2.5 * s, y - 20 * s, 5 * s, 22 * s, 2).fill(0x6b5548);
-  g.circle(x, y - 34 * s, 18 * s).circle(x - 11 * s, y - 25 * s, 13 * s).circle(x + 12 * s, y - 25 * s, 13 * s).fill(dark);
-  g.circle(x + 5 * s, y - 39 * s, 11 * s).circle(x + 14 * s, y - 28 * s, 7 * s).fill(lit);
-}
-
-function poplar(g: Graphics, x: number, y: number, s: number, dark: number, lit: number): void {
-  g.ellipse(x, y - 34 * s, 9 * s, 34 * s).fill(dark);
-  g.ellipse(x + 3 * s, y - 38 * s, 4 * s, 25 * s).fill(lit);
-}
-
-function cottage(g: Graphics, x: number, y: number, s: number): void {
-  g.rect(x - 16 * s, y - 20 * s, 32 * s, 24 * s).fill(0xf0dcbc);
-  g.poly([x - 21 * s, y - 19 * s, x, y - 37 * s, x + 21 * s, y - 19 * s]).fill(0xb9705a);
-  g.rect(x + 7 * s, y - 38 * s, 5 * s, 12 * s).fill(0x9a5948);
-  g.rect(x - 9 * s, y - 14 * s, 7 * s, 8 * s).rect(x + 3 * s, y - 14 * s, 7 * s, 8 * s).fill(0xffe39d);
-}
+/** A slim tree, plain enough to read as part of the ridge. */
+const tree = (g: Graphics, x: number, y: number, s: number, color: number): void => {
+  g.ellipse(x, y - 22 * s, 7.500 * s, 26 * s).fill(color);
+};
 
 export class Scenery {
   readonly back = new Container();
   readonly front = new Container();
   private layers: Layer[] = [];
-  private clouds: { view: Graphics; speed: number; x: number }[] = [];
+  private clouds: { view: Sprite; speed: number; x: number }[] = [];
   private width = 1;
 
   /** Rebuilds everything for a new window size. `railY` is where the rails sit on screen. */
@@ -83,107 +70,125 @@ export class Scenery {
     const sky = new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: SKY });
     this.back.addChild(new Graphics().rect(0, 0, width, railY).fill(sky));
 
-    const sun = this.back.addChild(new Sprite(glow()));
-    sun.anchor.set(0.5);
-    sun.position.set(width * 0.24, railY * 0.45);
-    sun.scale.set(unit * 3.4);
-    sun.alpha = 0.8;
-    this.back.addChild(new Graphics().circle(sun.x, sun.y, 34 * unit).fill(C.sun));
+    const halo = this.back.addChild(new Sprite(glow()));
+    halo.anchor.set(0.5);
+    halo.position.set(width * 0.3, railY * 0.5);
+    halo.scale.set(unit * 5);
+    halo.alpha = 0.75;
+    this.back.addChild(new Graphics().circle(halo.x, halo.y, 40 * unit).fill({ color: C.sun, alpha: 0.95 }));
 
+    // Long thin clouds: the same soft puff, stretched.
     const random = scatter(77);
-    for (let i = 0; i < 7; i += 1) {
-      const view = new Graphics();
-      const s = (0.6 + random() * 0.9) * unit;
-      view.roundRect(-70 * s, -14 * s, 140 * s, 22 * s, 11 * s).circle(-22 * s, -16 * s, 21 * s).circle(14 * s, -22 * s, 27 * s)
-        .circle(42 * s, -10 * s, 15 * s).fill(C.cloud);
-      view.y = (60 + random() * 120) * unit;
-      this.back.addChild(view);
-      this.clouds.push({ view, speed: 3 + random() * 5, x: random() * (width + 400) });
+    for (let i = 0; i < 8; i += 1) {
+      const view = this.back.addChild(new Sprite(steam()));
+      view.anchor.set(0.5);
+      view.scale.set((2.600 + random() * 3.400) * unit, (0.1 + random() * 0.14) * unit);
+      view.alpha = 0.3 + random() * 0.35;
+      view.y = (50 + random() * 150) * unit;
+      this.clouds.push({ view, speed: 2 + random() * 4, x: random() * (width + 900) });
     }
 
     const mist = (y: number, h: number, alpha: number) => {
       const fade = new FillGradient({
         type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
-        colorStops: [{ offset: 0, color: 'rgba(255,236,203,0)' }, { offset: 1, color: `rgba(255,236,203,${alpha})` }],
+        colorStops: [{ offset: 0, color: 'rgba(250,238,226,0)' }, { offset: 1, color: `rgba(250,238,226,${alpha})` }],
       });
       this.back.addChild(new Graphics().rect(0, y, width, h).fill(fade));
     };
 
-    const peaks = wave([[3, 34, 0], [7, 18, 1], [13, 8, 2]]);
-    add(this.back, 0.02, railY - 120 * unit, (g) => {
-      ridge(g, (x) => (74 + peaks(x)) * unit, C.peaks, 200 * unit);
-      ridge(g, (x) => (44 + peaks(x + 90) * 0.8) * unit, C.peaksLit, 200 * unit);
-    });
-    mist(railY - 190 * unit, 130 * unit, 0.75);
+    const [first, second, third, fourth] = C.ridges;
+    const peaks = wave([[2, 30, 0], [5, 16, 1], [9, 5, 2]]);
+    add(this.back, 0.015, railY - 126 * unit, (g) => ridge(g, (x) => (62 + peaks(x)) * unit, first, 200 * unit));
+    mist(railY - 200 * unit, 120 * unit, 0.7);
+    const hills = wave([[3, 24, 2], [7, 8, 0.4]]);
+    add(this.back, 0.045, railY - 88 * unit, (g) => ridge(g, (x) => (44 + hills(x)) * unit, second, 180 * unit));
+    mist(railY - 150 * unit, 100 * unit, 0.65);
 
-    const far = wave([[2, 22, 1], [5, 10, 0.4]]);
-    add(this.back, 0.06, railY - 78 * unit, (g) => ridge(g, (x) => (26 + far(x)) * unit, C.farHills, 160 * unit));
-    mist(railY - 140 * unit, 100 * unit, 0.55);
-
-    const mid = wave([[3, 15, 2], [8, 5, 0]]);
-    add(this.back, 0.14, railY - 48 * unit, (g) => {
+    const mid = wave([[2, 14, 1], [5, 7, 0]]);
+    add(this.back, 0.11, railY - 52 * unit, (g) => {
       const r = scatter(9);
-      const h = (x: number) => (16 + mid(x)) * unit;
-      for (let i = 0; i < 46; i += 1) {
-        const x = 40 + r() * (TILE - 80);
-        const s = (0.4 + r() * 0.35) * unit;
-        if (r() > 0.4) roundTree(g, x, -h(x) + 4, s, C.midTrees, C.midHills);
-        else poplar(g, x, -h(x) + 4, s, C.midTrees, C.midHills);
-      }
-      for (const x of [520, 1430, 2300]) cottage(g, x, -h(x) + 3, 0.62 * unit);
-      ridge(g, h, C.midHills, 120 * unit);
-    });
-    mist(railY - 90 * unit, 74 * unit, 0.4);
-
-    const near = wave([[2, 9, 0.5], [5, 5, 2]]);
-    add(this.back, 0.34, railY - 14 * unit, (g) => {
-      const r = scatter(41);
-      const h = (x: number) => (18 + near(x)) * unit;
-      for (let i = 0; i < 24; i += 1) {
-        const x = 80 + r() * (TILE - 160);
-        const s = (0.75 + r() * 0.5) * unit;
-        if (r() > 0.3) roundTree(g, x, -h(x) + 5, s, C.nearTrees, C.nearTreesLit);
-        else poplar(g, x, -h(x) + 5, s, C.nearTrees, C.nearTreesLit);
-      }
-      ridge(g, h, C.nearHills, 80 * unit);
-    });
-
-    this.back.addChild(new Graphics().rect(0, railY - 6 * unit, width, height - railY + 8 * unit).fill(C.meadow));
-
-    add(this.front, 1.25, railY + 44 * unit, (g) => {
-      const r = scatter(5);
-      ridge(g, wave([[4, 6, 0], [11, 3, 1]]), C.meadowDark, height);
-      for (let i = 0; i < 130; i += 1) {
-        const x = 10 + r() * (TILE - 20);
-        const y = 6 + r() * 26 * unit;
-        const s = (0.7 + r() * 0.7) * unit;
-        if (r() > 0.55) {
-          g.circle(x, y - 9 * s, 3.4 * s).fill(r() > 0.5 ? C.flowerA : C.flowerB);
-          g.moveTo(x, y).lineTo(x, y - 7 * s).stroke({ width: 1.6, color: C.meadow });
-        } else {
-          g.moveTo(x - 5 * s, y).lineTo(x - 8 * s, y - 13 * s).moveTo(x, y).lineTo(x, y - 17 * s).moveTo(x + 5 * s, y).lineTo(x + 9 * s, y - 12 * s)
-            .stroke({ width: 2.4 * s, color: C.meadow, cap: 'round' });
+      const h = (x: number) => (24 + mid(x)) * unit;
+      // Trees stand in loose groups with open ground between them.
+      for (let i = 0; i < 9; i += 1) {
+        const start = 80 + r() * (TILE - 300);
+        for (let n = 0; n < 5; n += 1) {
+          const x = start + n * (13 + r() * 12) * unit;
+          tree(g, x, h(x) * -1 + 6 * unit, (0.4 + r() * 0.4) * unit, C.trees);
         }
       }
+      ridge(g, h, third, 140 * unit);
+    });
+    mist(railY - 100 * unit, 80 * unit, 0.5);
+
+    const near = wave([[2, 8, 0.5], [3, 5, 2]]);
+    add(this.back, 0.3, railY - 14 * unit, (g) => {
+      const r = scatter(41);
+      const h = (x: number) => (18 + near(x)) * unit;
+      for (let i = 0; i < 6; i += 1) {
+        const start = 120 + r() * (TILE - 400);
+        for (let n = 0; n < 4; n += 1) {
+          const x = start + n * (24 + r() * 22) * unit;
+          tree(g, x, h(x) * -1 + 8 * unit, (0.95 + r() * 0.65) * unit, C.nearTrees);
+        }
+      }
+      ridge(g, h, fourth, 80 * unit);
+    });
+    mist(railY - 46 * unit, 46 * unit, 0.3);
+
+    const ground = 64 * unit;
+    this.back.addChild(new Graphics().rect(0, railY - 6 * unit, width, ground).fill(blend(C.meadowTop, C.meadowBottom)));
+
+    // Still water along the line, holding a pale copy of the sky.
+    const shore = railY + 46 * unit;
+    this.front.addChild(new Graphics().rect(0, shore, width, height - shore).fill(blend(...C.water)));
+    const shine = this.front.addChild(new Sprite(steam()));
+    shine.anchor.set(0.5);
+    shine.position.set(halo.x, shore + (height - shore) * 0.45);
+    shine.scale.set(unit * 1.5, ((height - shore) / 128) * 1.1);
+    shine.alpha = 0.35;
+    add(this.front, 1.1, shore, (g) => {
+      const r = scatter(23);
+      const depth = height - shore;
+      for (let i = 0; i < 70; i += 1) {
+        const near = r();
+        const x = r() * (TILE - 420);
+        g.roundRect(x, 10 * unit + near * near * depth, (40 + near * 260) * unit, (1 + near * 1.6) * unit, unit)
+          .fill({ color: 0xffffff, alpha: 0.07 + r() * 0.13 });
+      }
+    });
+    add(this.front, 1.02, shore + 2 * unit, (g) => {
+      const r = scatter(5);
+      for (let i = 0; i < 26; i += 1) {
+        const start = r() * (TILE - 160);
+        for (let n = 0; n < 7; n += 1) {
+          const x = start + n * (3 + r() * 6) * unit;
+          const s = (0.5 + r() * 0.9) * unit;
+          g.moveTo(x, 2 * unit).quadraticCurveTo(x, -8 * s, x + (r() * 12 - 5) * s, -20 * s);
+        }
+      }
+      g.stroke({ width: 1.3 * unit, color: C.reeds, cap: 'round' });
+      ridge(g, wave([[5, 1.200 * unit, 0], [11, 0.8 * unit, 1]]), C.bank, 5 * unit);
     });
   }
 
   /** `distance` is how far the train has rolled, in pixels. */
   update(distance: number, time: number): void {
     for (const { view, speed } of this.layers) view.x = -((distance * speed) % TILE);
-    for (const c of this.clouds) c.view.x = ((((c.x - time * c.speed) % (this.width + 400)) + this.width + 400) % (this.width + 400)) - 200;
+    for (const c of this.clouds) c.view.x = ((((c.x - time * c.speed) % (this.width + 900)) + this.width + 900) % (this.width + 900)) - 450;
   }
 }
 
-/** Rails and ties in world units, so they scale with the train. */
+/** A smooth raised guideway with fine joints, in world units so it scales with the train. */
 export function createTrack(length: number): { view: Container; update: (roll: number) => void } {
-  const TIE = 26;
+  const JOINT = 73;
   const view = new Container();
-  view.addChild(new Graphics().rect(-length, 4, length * 2, 22).fill(C.ballast).rect(-length, 4, length * 2, 4).fill(C.ballastLit));
-  const ties = view.addChild(new Graphics());
-  for (let x = -length; x < length; x += TIE) ties.roundRect(x, 5, 15, 9, 2).fill(C.tie);
-  view.addChild(new Graphics().rect(-length, 0, length * 2, 5).fill(C.rail).rect(-length, 0, length * 2, 1.6).fill(C.railLit));
-  return { view, update: (roll) => { ties.x = -(roll % TIE); } };
+  view.addChild(new Graphics().rect(-length, 3, length * 2, 15).fill(blend(C.bedTop, C.bedBottom)));
+  view.addChild(new Graphics().rect(-length, 18, length * 2, 9).fill({ color: C.shade, alpha: 0.35 }));
+  const joints = view.addChild(new Graphics());
+  for (let x = -length; x < length; x += JOINT) joints.rect(x, 4, 1.4, 14);
+  joints.fill({ color: C.joint, alpha: 0.8 });
+  view.addChild(new Graphics().rect(-length, 0, length * 2, 4).fill(C.rail).rect(-length, 0, length * 2, 1).fill({ color: C.railLit, alpha: 0.7 }));
+  return { view, update: (roll) => { joints.x = -(roll % JOINT); } };
 }
 
 function softCircle(stops: readonly (readonly [offset: number, color: string])[]): Texture {

@@ -79,6 +79,8 @@ export class Session {
   private counter = 0;
   private pressed: { source: Source; x: number; y: number } | null = null;
   private justDragged = false;
+  /** Whether the scene has been told about the current drag. */
+  private aimed = false;
 
   constructor() {
     const loaded = load(window.localStorage, this.key);
@@ -106,7 +108,9 @@ export class Session {
 
   async start(parent: HTMLElement): Promise<void> {
     // ?quality=low draws fewer pixels, for slow computers and automated tests.
-    await this.scene.start(parent, new URLSearchParams(window.location.search).get('quality') === 'low');
+    const lowQuality = new URLSearchParams(window.location.search).get('quality') === 'low';
+    document.documentElement.dataset.quality = lowQuality ? 'low' : 'full';
+    await this.scene.start(parent, lowQuality);
     this.scene.onFrame((dt) => this.frame(dt));
     this.showTrain();
     document.addEventListener('visibilitychange', () => (document.hidden ? this.leave() : this.returnFromHidden()));
@@ -259,6 +263,7 @@ export class Session {
   // ---------- Time ----------
 
   private frame(dt: number): void {
+    this.aim();
     for (const place of this.pins) place();
     if (this.ui.elsewhere || document.hidden) return;
     // A long gap means the computer slept, so it counts as time away.
@@ -415,12 +420,20 @@ export class Session {
       const car: Car | null = 'id' in source ? findCar(this.game, source.id) : { id: this.game.nextId, kind: source.buy, level: 1 };
       if (!car) return;
       this.setUi({ drag: { source, car, placements: previewPlacements(this.game, source), over: null }, hovered: null, settings: false });
+      this.aimed = false;
     }
+    this.aim();
+  }
+
+  /** Finds the slot under the pointer. Runs every frame too, because the view can pan while the pointer rests. */
+  private aim(): void {
     const { drag } = this.ui;
     if (!drag) return;
-    const overTray = event.clientY > window.innerHeight - DROP_AREA;
-    const over = overTray ? null : this.scene.slotAt(event.clientX, drag.placements.length);
-    if (over !== drag.over) this.setUi({ drag: { ...drag, over } });
+    const { x, y } = this.scene.pointerPosition;
+    const over = y > window.innerHeight - DROP_AREA ? null : this.scene.slotAt(x, drag.placements.length);
+    if (over === drag.over && this.aimed) return;
+    this.aimed = true;
+    this.setUi({ drag: { ...drag, over } });
     this.showTrain();
   }
 

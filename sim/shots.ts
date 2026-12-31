@@ -7,6 +7,11 @@ const only = process.argv[2] ?? '';
 const press = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).click();
 const car = (page: Page, kind: string) => page.locator(`[data-testid=car][data-kind=${kind}]`).first();
 
+async function openTab(page: Page, name: string): Promise<void> {
+  const tab = page.locator('.tab', { hasText: name });
+  if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
+}
+
 async function hold(page: Page, kind: string, dx: number): Promise<void> {
   const box = await car(page, kind).boundingBox();
   if (!box) throw new Error(`${kind} is not on screen`);
@@ -21,14 +26,14 @@ async function hold(page: Page, kind: string, dx: number): Promise<void> {
 const states: Record<string, (page: Page) => Promise<unknown>> = {
   'new-game': async () => undefined,
   'first-car': (p) => p.getByRole('button', { name: /^Buy Tea Car/ }).click(),
-  'five-cars': press('Five cars'),
+  'five-cars': async (p) => { await press('Five cars')(p); await p.keyboard.press('Escape'); },
   'five-selected': async (p) => { await press('Five cars')(p); await p.waitForTimeout(500); await car(p, 'tea').click(); },
   'five-hover': async (p) => { await press('Five cars')(p); await p.waitForTimeout(500); await car(p, 'greenhouse').hover(); },
-  'five-build': async (p) => { await press('Five cars')(p); await p.keyboard.press('1'); },
+  'five-build': async (p) => { await press('Five cars')(p); await openTab(p, 'Build'); },
   drag: async (p) => { await press('Five cars')(p); await p.waitForTimeout(700); await hold(p, 'tea', -260); },
   'ten-cars': press('All ten, to arrange'),
-  'ten-build': async (p) => { await press('All ten, to arrange')(p); await p.keyboard.press('1'); },
-  'twenty-cars': press('Twenty slots'),
+  'ten-build': async (p) => { await press('All ten, to arrange')(p); await openTab(p, 'Build'); },
+  'twenty-cars': async (p) => { await press('Twenty slots')(p); await p.keyboard.press('Escape'); },
   'twenty-whole': async (p) => { await press('Twenty slots')(p); await press('Whole train')(p); },
   'twenty-drag': async (p) => { await press('Twenty slots')(p); await press('Whole train')(p); await p.waitForTimeout(900); await hold(p, 'music', -200); },
   notebook: async (p) => { await press('Five cars')(p); await p.keyboard.press('3'); },

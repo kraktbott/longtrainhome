@@ -24,17 +24,21 @@ export const cars = (page: Page): Locator => page.getByTestId('car');
 export const order = (page: Page) => cars(page).evaluateAll((list) => list.map((c) => c.getAttribute('data-kind')));
 export const buy = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Buy ${name}`) });
 
-/** Waits until something stops moving, then returns its center. */
+/** Waits until something has held still for several drawn frames, then returns its center. */
 export async function center(target: Locator): Promise<{ x: number; y: number }> {
+  const page = target.page();
   let last = -1;
-  for (let i = 0; i < 40; i += 1) {
+  let still = 0;
+  for (let i = 0; i < 80; i += 1) {
     const box = await target.boundingBox();
     if (box) {
       const x = box.x + box.width / 2;
-      if (Math.abs(x - last) < 0.6) return { x, y: box.y + box.height / 2 };
+      still = Math.abs(x - last) < 0.4 ? still + 1 : 0;
+      if (still >= 4) return { x, y: box.y + box.height / 2 };
       last = x;
     }
-    await target.page().waitForTimeout(80);
+    // Two real frames, however slowly this machine draws them.
+    await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
   }
   throw new Error('It never stopped moving');
 }

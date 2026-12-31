@@ -38,7 +38,7 @@ interface Puff {
   spark: boolean;
 }
 
-const ENGINE_FRONT = 96;
+const ENGINE_FRONT = 100;
 /** Space kept clear on the right for the car panel, so it never covers the train. */
 const RIGHT_SPACE = 344;
 const LEFT_SPACE = 28;
@@ -265,6 +265,10 @@ export class Scene {
     this.pointer = { x, y };
   }
 
+  get pointerPosition(): { readonly x: number; readonly y: number } {
+    return this.pointer;
+  }
+
   // ---------- Every frame ----------
 
   private layout(): void {
@@ -375,13 +379,12 @@ export class Scene {
   private movePuffs(dt: number): void {
     this.puffTimer -= dt;
     if (!this.reducedMotion && this.puffTimer <= 0) {
-      this.puffTimer = 24 / this.speed;
-      this.addPuff(this.engine.stack.x, this.engine.stack.y, -this.speed * 0.45, -26, 2.6, 0.5);
+      this.puffTimer = 0.26;
       this.view.cars.forEach((car, i) => {
         const spot = CHIMNEY[car.kind];
         const node = this.nodes.get(car.id);
         if (spot && node && node !== this.nodes.get(this.view.held?.id ?? -1) && (Math.floor(this.time * 4) + i) % 3 === 0) {
-          this.addPuff(node.x + spot.x, node.y + spot.y, -this.speed * 0.3, -18, 1.7, 0.2);
+          this.addPuff(node.x + spot.x, node.y + spot.y, -this.speed * 0.25, -14, 2, 0.16);
         }
       });
     }
@@ -397,43 +400,36 @@ export class Scene {
       p.sprite.x += p.vx * dt;
       p.sprite.y += p.vy * dt;
       p.sprite.scale.set(p.size * (p.spark ? 1 - t * 0.5 : 0.35 + t * 1.3));
-      p.sprite.alpha = p.spark ? 1 - t * t : (1 - t) * 0.8;
+      p.sprite.alpha = p.spark ? 1 - t * t : (1 - t) * 0.5;
       return true;
     });
   }
 }
 
-/** Bonuses are strings of warm bulbs, secrets are strings of stars, and penalties are a jagged dim line. */
+/** Bonuses are a fine arc of warm light, secrets a double arc with a bright center, penalties a jagged dim line. */
 function createLink(kind: Exclude<Link['kind'], 'none'>): Container {
   const view = new Container();
   const g = new Graphics();
   if (kind === 'penalty') {
-    const points = [-34, 0, -24, 9, -16, -3, -6, 11, 4, -1, 14, 11, 24, 0, 34, 8];
-    g.poly(points, false).stroke({ width: 9, color: 0xfaeacb, alpha: 0.55, join: 'round', cap: 'round' });
-    g.poly(points, false).stroke({ width: 4, color: LINK.penalty, join: 'miter', cap: 'round' });
+    const points = [-30, 4, -21, 10, -14, 0, -5, 11, 4, 1, 12, 11, 21, 2, 30, 8];
+    g.poly(points, false).stroke({ width: 6, color: 0xffffff, alpha: 0.6, join: 'round', cap: 'round' });
+    g.poly(points, false).stroke({ width: 2.4, color: LINK.penalty, join: 'miter', cap: 'round' });
     view.addChild(g);
     return view;
   }
   const secret = kind === 'secret';
-  const half = CAR_WIDTH * 0.42;
-  const sag = 22;
-  const at = (t: number) => ({ x: t * half, y: sag * (1 - t * t) - 6 });
+  const half = CAR_WIDTH * 0.36;
   const halo = view.addChild(new Sprite(glow()));
   halo.anchor.set(0.5);
-  halo.y = 8;
-  halo.scale.set(secret ? 1.5 : 1.05, secret ? 0.85 : 0.6);
+  halo.y = 6;
+  halo.scale.set(secret ? 1.5 : 1.15, secret ? 0.8 : 0.55);
   halo.tint = LINK[kind];
-  g.moveTo(-half, -6).quadraticCurveTo(0, sag * 2 - 6, half, -6).stroke({ width: 2.4, color: 0x5a3a35 });
-  const bulbs = secret ? 7 : 5;
-  for (let i = 0; i < bulbs; i += 1) {
-    const { x, y } = at(-0.84 + (1.68 * i) / (bulbs - 1));
-    const spark = view.addChild(new Sprite(glow()));
-    spark.anchor.set(0.5);
-    spark.position.set(x, y + 5);
-    spark.scale.set(0.24);
-    if (secret) g.star(x, y + 5, 5, 7, 3.2).fill(LINK.secret).stroke({ width: 1.2, color: 0xb97a2a });
-    else g.circle(x, y + 5, 4.4).fill(LINK.bonus).stroke({ width: 1.2, color: 0xb97a2a });
-  }
+  const arc = (y: number, sag: number) => g.moveTo(-half, y).quadraticCurveTo(0, y + sag, half, y);
+  arc(-4, 26).stroke({ width: 7, color: LINK[kind], alpha: 0.35, cap: 'round' });
+  arc(-4, 26).stroke({ width: 2.4, color: 0xffffff, cap: 'round' });
+  if (secret) arc(-12, 26).stroke({ width: 1.4, color: 0xffffff, alpha: 0.85, cap: 'round' });
+  for (const x of [-half, half]) g.circle(x, -4, 3.200).fill(0xffffff);
+  if (secret) g.star(0, 9, 4, 8, 2.600).fill(0xffffff);
   view.addChild(g);
   return view;
 }

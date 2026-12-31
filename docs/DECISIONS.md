@@ -2,13 +2,15 @@
 
 Newest first.
 
+- **2026-12-31. Car color shows the car's type, and the roofline shows which car it is.** Came with Connor's sleeker art direction. It also makes neighbor rules readable at a glance. Milestone 2 paints must keep the type visible.
+- **2026-12-31. One typeface, Figtree, for everything.** The storybook serif clashed with the sleek direction.
 - **2026-12-31. The engine faces right and the train grows to the left.** The car panel opens over empty track ahead of the engine instead of covering cars.
 - **2026-12-31. Each car on screen is a real, invisible button over the drawing.** Clicking, dragging, keyboard use, screen readers, and tests all share it.
 - **2026-12-31. `?quality=low` draws fewer pixels.** For slow computers and for browser tests, where graphics are drawn in software.
 - **2026-12-31. If the game is open in two windows, the older one pauses.** Otherwise each would overwrite the other's save.
 - **2026-12-31. `npm run check` runs its four parts in parallel.** Same checks, less waiting.
 - **2026-12-31. The deploy is followed by the browser tests running against the live site.** Proves the deployed build works, not only the local one.
-- **2026-12-31. Fonts are Fraunces (display) and Figtree (text), both SIL Open Font License, from npm.** Figtree has even-width digits, so coin counts don't jiggle.
+- **2026-12-31. Figtree comes from npm under the SIL Open Font License.** Its digits have even widths, so coin counts don't jiggle.
 - **2026-12-31. A plain Gentle trip is already in milestone 1, started with one button.** Cars unlock by stops, so without trips nobody could reach the puzzle. No route cards, encounters, or finds yet.
 - **2026-12-31. On a full train, dropping a stored or new car on another car swaps them.** The old car goes to storage. Otherwise trying a stored car takes two moves.
 - **2026-12-31. Undo keeps later purchases.** Cars bought after the undone move stay on the train while there's room, then go to storage.
