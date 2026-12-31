@@ -1,5 +1,6 @@
 import { FillGradient } from 'pixi.js';
 import type { CarType } from '../content/cars';
+import { mix } from './paint';
 
 /** Meadow Line in a soft sunset: violet above, peach at the horizon, and paler than the train. */
 export const SKY = [
@@ -60,3 +61,7 @@ export function blend(...colors: readonly number[]): FillGradient {
   }
   return g;
 }
+
+/** Light as it falls on a rounded shell: a bright shoulder, a soft body, a dark turn, and light bouncing back from below. */
+export const rounded = (light: number, dark: number): FillGradient =>
+  blend(mix(light, 0xffffff, 0.5), mix(light, 0xffffff, 0.14), light, mix(light, dark, 0.45), dark, mix(dark, 0x2b2650, 0.12), mix(dark, light, 0.3));
