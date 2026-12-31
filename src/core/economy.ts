@@ -1,0 +1,178 @@
+import {
+  CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS,
+  type CarKind, type SecretPair,
+} from '../content/cars';
+import { TUNING } from '../content/tuning';
+
+/** The parts of a car that decide what it earns. */
+export interface Earner {
+  readonly kind: CarKind;
+  readonly level: number;
+}
+
+// ---------- Prices ----------
+
+export function copyPrice(kind: CarKind, owned: number): number {
+  return CAR[kind].price * TUNING.copyPriceGrowth ** owned;
+}
+
+export function levelCost(kind: CarKind, currentLevel: number): number {
+  const growth = kind === 'guard' ? TUNING.guardLevelCostGrowth : TUNING.levelCostGrowth;
+  return TUNING.levelCostFactor * CAR[kind].price * growth ** currentLevel;
+}
+
+export function slotCost(slotsOwned: number): number {
+  return TUNING.slotCostBase * TUNING.slotCostGrowth ** (slotsOwned - TUNING.startSlots);
+}
+
+export interface UpgradeQuote {
+  readonly levels: number;
+  readonly cost: number;
+}
+
+/** Price of exactly `count` levels, or of as many as `coins` can buy for 'max' (possibly 0). */
+export function quoteUpgrade(car: Earner, count: number | 'max', coins: number): UpgradeQuote {
+  const limit = Math.min(count === 'max' ? Infinity : count, TUNING.maxLevel - car.level);
+  let levels = 0;
+  let cost = 0;
+  while (levels < limit) {
+    const next = levelCost(car.kind, car.level + levels);
+    if (count === 'max' && cost + next > coins) break;
+    cost += next;
+    levels += 1;
+  }
+  return { levels, cost };
+}
+
+// ---------- One car ----------
+
+/** Earnings before neighbors and variety. */
+export function soloEarnings(car: Earner): number {
+  return CAR[car.kind].base * car.level * 2 ** Math.floor(car.level / TUNING.levelsPerDoubling);
+}
+
+export function nextMilestone(level: number): number {
+  return (Math.floor(level / TUNING.levelsPerDoubling) + 1) * TUNING.levelsPerDoubling;
+}
+
+// ---------- Pairs ----------
+
+export type LinkKind = 'bonus' | 'penalty' | 'secret' | 'none';
+
+export interface Link {
+  readonly kind: LinkKind;
+  /** Added to the bonus of both cars, such as 0.25. */
+  readonly effect: number;
+  readonly flavor: string;
+  readonly secret: SecretPair | null;
+}
+
+const NO_LINK: Link = { kind: 'none', effect: 0, flavor: '', secret: null };
+
+function findLink(a: CarKind, b: CarKind, secretActive: boolean): Link {
+  if (a === b) return NO_LINK;
+  const matches = <T>(pair: readonly [T, T], x: T, y: T) => (pair[0] === x && pair[1] === y) || (pair[0] === y && pair[1] === x);
+  const secret = SECRET_PAIRS.find((p) => matches(p.cars, a, b));
+  if (secret) {
+    return secretActive
+      ? { kind: 'secret', effect: SECRET_EFFECT, flavor: secret.name, secret }
+      : { ...NO_LINK, flavor: 'One of these cars is busy with another secret pair', secret };
+  }
+  const rule = PAIR_RULES.find((r) => matches(r.types, CAR[a].type, CAR[b].type));
+  if (!rule) return NO_LINK;
+  return { kind: rule.effect > 0 ? 'bonus' : 'penalty', effect: rule.effect, flavor: rule.flavor, secret: null };
+}
+
+/** Every pair worked out once, because previews and the simulator ask thousands of times. */
+const table = (secretActive: boolean) => new Map(CARS.map((a) => [
+  a.kind, new Map(CARS.map((b) => [b.kind, findLink(a.kind, b.kind, secretActive)])),
+]));
+const ACTIVE = table(true);
+const IDLE = table(false);
+
+/** What two touching cars do to each other. `secretActive` is false when a secret pair is busy elsewhere. */
+export function pairLink(a: CarKind, b: CarKind, secretActive: boolean): Link {
+  return (secretActive ? ACTIVE : IDLE).get(a)?.get(b) ?? NO_LINK;
+}
+
+/**
+ * Decides which touching secret pairs are active: each car may join only one, and the choice
+ * that earns the most wins. Links form a chain, so checking "use this link or skip it" from
+ * front to back finds the best choice exactly. An unused secret pair is always worth 0.
+ */
+function activeSecrets(cars: readonly Earner[], solo: readonly number[]): boolean[] {
+  const links = Math.max(0, cars.length - 1);
+  const active = new Array<boolean>(links).fill(false);
+  // best[i] = most extra earnings using only links before i
+  const best = new Array<number>(links + 1).fill(0);
+  const take = new Array<boolean>(links).fill(false);
+  for (let i = 0; i < links; i += 1) {
+    const a = cars[i] as Earner;
+    const b = cars[i + 1] as Earner;
+    const skip = best[i] as number;
+    let use = -1;
+    if (pairLink(a.kind, b.kind, true).secret) {
+      use = (i > 0 ? (best[i - 1] as number) : 0) + SECRET_EFFECT * ((solo[i] as number) + (solo[i + 1] as number));
+    }
+    take[i] = use > skip;
+    best[i + 1] = Math.max(use, skip);
+  }
+  for (let i = links - 1; i >= 0; i -= 1) {
+    if (take[i]) {
+      active[i] = true;
+      i -= 1;
+    }
+  }
+  return active;
+}
+
+// ---------- The whole train ----------
+
+export interface CarReport {
+  readonly solo: number;
+  /** Sum of both neighbors' effects, such as 0.5 or -0.25. */
+  readonly neighborBonus: number;
+  /** Coins per second including neighbors and variety. */
+  readonly earnings: number;
+}
+
+export interface TrainReport {
+  readonly cars: readonly CarReport[];
+  /** links[i] joins car i and car i + 1. */
+  readonly links: readonly Link[];
+  readonly earningTypes: number;
+  readonly variety: number;
+  readonly total: number;
+  /** The same train if no car affected its neighbors. */
+  readonly totalWithoutNeighbors: number;
+}
+
+function computeTrain(cars: readonly Earner[]): TrainReport {
+  const solo = cars.map(soloEarnings);
+  const secrets = activeSecrets(cars, solo);
+  const links = secrets.map((on, i) => pairLink((cars[i] as Earner).kind, (cars[i + 1] as Earner).kind, on));
+  const earningTypes = new Set(cars.filter((c) => CAR[c.kind].base > 0).map((c) => c.kind)).size;
+  const variety = 1 + TUNING.varietyPerType * Math.max(0, earningTypes - 1);
+  let total = 0;
+  let plain = 0;
+  const reports = solo.map((own, i) => {
+    const neighborBonus = (links[i - 1]?.effect ?? 0) + (links[i]?.effect ?? 0);
+    const earnings = own * (1 + neighborBonus) * variety;
+    total += earnings;
+    plain += own * variety;
+    return { solo: own, neighborBonus, earnings };
+  });
+  return { cars: reports, links, earningTypes, variety, total, totalWithoutNeighbors: plain };
+}
+
+const cache = new WeakMap<readonly Earner[], TrainReport>();
+
+/** Full earnings breakdown. Trains are never changed in place, so results are remembered per array. */
+export function trainReport(cars: readonly Earner[]): TrainReport {
+  let report = cache.get(cars);
+  if (!report) {
+    report = computeTrain(cars);
+    cache.set(cars, report);
+  }
+  return report;
+}
