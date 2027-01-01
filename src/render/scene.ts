@@ -389,16 +389,45 @@ export class Scene {
   // ---------- Every frame ----------
 
   private layout(): void {
-    this.width = this.app.screen.width;
-    this.height = this.app.screen.height;
-    this.railY = Math.round(this.height * 0.57);
-    this.scenery.resize(this.width, this.height, this.railY);
-    this.paper.visible = !this.lowQuality;
-    this.paper.setSize(this.width, this.height + Scenery.SPARE);
-    this.setUpReflection();
+    this.measure(this.app.screen.width, this.app.screen.height, 0.57);
     this.clampCamera();
     this.camera.x = this.camera.goalX;
     this.camera.zoom = this.camera.goalZoom;
+  }
+
+  private measure(width: number, height: number, rail: number): void {
+    this.width = width;
+    this.height = height;
+    this.railY = Math.round(height * rail);
+    this.scenery.resize(width, height, this.railY);
+    this.paper.visible = !this.lowQuality;
+    this.paper.setSize(width, height + Scenery.SPARE);
+    this.setUpReflection();
+  }
+
+  /** Paints the whole train and its landscape as one wide picture, in the light it has now. */
+  postcard(): HTMLCanvasElement {
+    const back = slotX(Math.max(this.view.cars.length, 1) - 1) - PITCH / 2;
+    const length = ENGINE_FRONT - back;
+    const zoom = Math.min(1.6, 2760 / length);
+    const width = Math.round(Math.max(1600, length * zoom + 240));
+    const height = Math.round(500 + 250 * zoom);
+    const hidden = [this.slotLayer, this.linkLayer, this.visitLayer, this.heldLayer].filter((l) => l.visible);
+    for (const layer of hidden) layer.visible = false;
+    for (const node of this.nodes.values()) node.view.root.visible = !node.leaving;
+    this.measure(width, height, 0.66);
+    this.app.stage.y = 0;
+    this.world.scale.set(zoom);
+    this.world.position.set(width / 2 - ((ENGINE_FRONT + back) / 2) * zoom, this.railY);
+    this.scenery.update(this.distance, this.time, true, this.light, 0);
+    this.reflect();
+    const texture = RenderTexture.create({ width, height, antialias: true });
+    this.app.renderer.render({ container: this.app.stage, target: texture, clear: true });
+    const canvas = this.app.renderer.extract.canvas({ target: texture }) as HTMLCanvasElement;
+    texture.destroy(true);
+    for (const layer of hidden) layer.visible = true;
+    this.layout();
+    return canvas;
   }
 
   private setUpReflection(): void {

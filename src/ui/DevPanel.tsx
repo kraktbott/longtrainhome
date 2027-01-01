@@ -18,6 +18,10 @@ export function preset(kinds: readonly CarKind[], stops: number, slots: number, 
 const earning = CARS.filter((c) => c.base > 0).map((c) => c.kind);
 
 export const PRESETS: Record<string, () => GameState> = {
+  'Sixty cars': () => {
+    const game = preset([...earning, ...earning], 30, 20, 120_000_000, 40);
+    return { ...game, slots: 60, train: [0, 1, 2].flatMap((n) => game.train.map((c) => ({ ...c, id: c.id + n * 100 }))).slice(0, 60), nextId: 1000 };
+  },
   'Five cars': () => preset(['greenhouse', 'tea', 'library', 'sleeper', 'bakery'], 4, 6, 25_000, 12),
   'All ten, to arrange': () => preset(CARS.map((c) => c.kind), 22, 10, 2_000_000, { tea: 72, sleeper: 68, greenhouse: 63, bakery: 62, library: 50, music: 44, workshop: 36, aquarium: 28, observatory: 12, guard: 1 }),
   'Twenty slots': () => preset([...earning, 'guard', ...earning, 'bakery', 'library'], 30, 20, 120_000_000, { tea: 92, sleeper: 90, greenhouse: 86, bakery: 83, library: 73, music: 67, workshop: 60, aquarium: 55, observatory: 45, guard: 1 }),
@@ -53,8 +57,10 @@ function DevPanel() {
         <button onClick={() => set(arrive(game).state)}>+1 stop</button>
         <button onClick={() => set({ ...game, collection: { ...game.collection, stardust: game.collection.stardust + 100, found: Object.fromEntries(FINDS.map((f) => [f.id, 1])) } })}>All finds</button>
         {(['bandits', 'storm', 'moths'] as EncounterKind[]).map((kind) => (
-          <button key={kind} onClick={() => set({ ...game, trip: { route: { kind: 'scenic', scenery: 'windmills', encounter: kind }, elapsed: 88, encounter: null } })}>Meet {kind}</button>
+          <button key={kind} onClick={() => set({ ...game, trip: { route: { kind: 'scenic', scenery: 'windmills', encounter: kind }, elapsed: 88, encounter: null, greeted: 1 } })}>Meet {kind}</button>
         ))}
+        <button onClick={() => set({ ...game, trip: { route: { kind: 'gentle', scenery: 'orchard', encounter: null }, elapsed: 32, encounter: null, greeted: 0 }, stops: Math.max(4, game.stops) })}>Someone waves</button>
+        <button onClick={() => set({ ...game, stops: 30, trip: null, goalReached: false, coins: TUNING.regionGoalCoins })}>Reach the gate</button>
         <button onClick={() => { session.scene.clock += 90; }}>Later in the day</button>
         <button onClick={() => set({ ...game, slots: Math.min(TUNING.maxSlots, game.slots + 1) })}>+1 slot</button>
       </div>

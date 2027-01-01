@@ -2,12 +2,13 @@ import { CAR, SECRET_PAIRS, type CarKind } from '../content/cars';
 import { FIND, FIND_TUNING, FINDS, type FindId, type PassengerId, type RoofId, type TrimId, type TrinketId } from '../content/finds';
 import { ACCENTS, NAME_LIMIT, PAINT, type AccentId, type PaintId } from '../content/looks';
 import { ENCOUNTER, ROUTE, SCENERY, type EncounterKind, type RouteKind, type SceneryId } from '../content/routes';
+import { STAMPS } from '../content/stamps';
 import { TUNING } from '../content/tuning';
 import type { EncounterReport } from '../core/encounter';
 import { EMPTY_COLLECTION, trinketFits, type Collection, type Look } from '../core/finds';
 import { deal, newGame, type Car, type GameState, type RouteCard, type Trip } from '../core/game';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 // A save is { version, game }, where game is GameState without its undo history.
 // Add a migration below before changing that shape.
@@ -21,8 +22,13 @@ const migrations: Record<number, Migration> = {
     const game = isObject(old.game) ? old.game : {};
     const { tripElapsed, ...rest } = game;
     const fresh = newGame(0, typeof game.lastSeen === 'number' ? Math.floor(game.lastSeen) % 2 ** 32 : 1);
-    const trip = typeof tripElapsed === 'number' ? { route: { kind: 'gentle', scenery: 'poppies', encounter: null }, elapsed: tripElapsed, encounter: null } : null;
+    const trip = typeof tripElapsed === 'number' ? { route: { kind: 'gentle', scenery: 'poppies', encounter: null }, elapsed: tripElapsed, encounter: null, greeted: 0 } : null;
     return { version: 2, game: { ...rest, trip, seed: fresh.seed, routes: [], rerolled: false } };
+  },
+  /** Milestone 3 added stamps and waving passengers. Stamps already earned arrive with the next change. */
+  2: (old) => {
+    const game = isObject(old.game) ? old.game : {};
+    return { version: 3, game: { ...game, stamps: [], trip: isObject(game.trip) ? { ...game.trip, greeted: 0 } : null } };
   },
 };
 
@@ -90,7 +96,7 @@ function trip(v: unknown): Trip | null {
     kind: e.kind as EncounterKind, danger: number(e.danger, 'danger'), defense: number(e.defense, 'defense'), won: e.won === true,
     lost: Math.min(number(e.lost, 'loss'), 1), targets: Array.isArray(e.targets) ? e.targets.map((t) => whole(t, 'target', 1)) : [],
   } : null;
-  return { route: way, elapsed: number(v.elapsed, 'trip'), encounter: met };
+  return { route: way, elapsed: number(v.elapsed, 'trip'), encounter: met, greeted: whole(v.greeted ?? 0, 'greeted') };
 }
 
 function collection(v: unknown): Collection {
@@ -155,6 +161,7 @@ export function deserialize(text: string): GameState {
     trainName: typeof game.trainName === 'string' ? game.trainName.slice(0, NAME_LIMIT) : '',
     pairsFound: SECRET_PAIRS.map((p) => p.id).filter((id) => Array.isArray(game.pairsFound) && game.pairsFound.includes(id)),
     goalReached: game.goalReached === true,
+    stamps: Array.isArray(game.stamps) ? STAMPS.map((s) => s.id).filter((id) => (game.stamps as unknown[]).includes(id)) : [],
     stats: {
       activeSeconds: number(stats.activeSeconds ?? 0, 'stats'),
       coinsEarned: number(stats.coinsEarned ?? 0, 'stats'),
@@ -177,16 +184,39 @@ export const TEST_KEY = 'long-train-home.test-save';
 export type LoadResult =
   | { readonly status: 'new' }
   | { readonly status: 'loaded'; readonly state: GameState }
+  /** The save couldn't be read, so the backup from the last stop was used. */
+  | { readonly status: 'restored'; readonly state: GameState }
   /** The save couldn't be read. A copy was kept so nothing is lost. */
   | { readonly status: 'damaged'; readonly reason: string };
+
+/** Keeps an extra copy if there is room. */
+function keep(storage: Storage, key: string, text: string): void {
+  try {
+    storage.setItem(key, text);
+  } catch {
+    // No room. The game itself matters more than a copy.
+  }
+}
+
+/** A second copy, made at each stop, in case the main save is ever damaged. */
+export const backUp = (storage: Storage, key: string, state: GameState): void => keep(storage, `${key}.backup`, serialize(state));
 
 export function load(storage: Storage, key: string): LoadResult {
   const text = storage.getItem(key);
   if (text === null) return { status: 'new' };
   try {
-    return { status: 'loaded', state: deserialize(text) };
+    const state = deserialize(text);
+    // Before an update changes the save's shape, keep the original.
+    if (!text.startsWith(`{"version":${SAVE_VERSION},`)) keep(storage, `${key}.before-v${SAVE_VERSION}`, text);
+    return { status: 'loaded', state };
   } catch (error) {
-    storage.setItem(`${key}.damaged`, text);
+    keep(storage, `${key}.damaged`, text);
+    const spare = storage.getItem(`${key}.backup`);
+    try {
+      if (spare !== null) return { status: 'restored', state: deserialize(spare) };
+    } catch {
+      // The backup is no better, so report the original problem.
+    }
     return { status: 'damaged', reason: error instanceof Error ? error.message : 'Unknown problem' };
   }
 }

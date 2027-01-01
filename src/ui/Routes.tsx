@@ -1,4 +1,5 @@
 import { ENCOUNTER, ENCOUNTER_TUNING, ROUTE, SCENERY, type EncounterKind } from '../content/routes';
+import { TUNING } from '../content/tuning';
 import { forecast, type Forecast } from '../core/encounter';
 import { formatNumber } from '../core/format';
 import { cargoOn, nextUnlock, oddsOn, scout, tripLength, type RouteCard } from '../core/game';
@@ -64,7 +65,7 @@ export function Routes() {
           <h2>Where to next?</h2>
           <p className="note">
             {minutes} {minutes === 1 ? 'minute' : 'minutes'} to stop {game.stops + 1}.
-            {next?.unlockStop === game.stops + 1 ? ` The ${next.name} is waiting there.` : game.stops < ENCOUNTER_TUNING.opensAt ? ' The first roads are all gentle, so pick the view you like.' : ' Every stop brings cargo and a find.'}
+            {next?.unlockStop === game.stops + 1 ? ` The ${next.name} is waiting there.` : game.stops < ENCOUNTER_TUNING.opensAt ? ' The first roads are all gentle, so pick the view you like.' : next || game.goalReached || game.stops >= TUNING.regionGoalStops ? ' Every stop brings cargo and a find.' : ` The Lantern Coast gate is ${TUNING.regionGoalStops - game.stops} ${TUNING.regionGoalStops - game.stops === 1 ? 'stop' : 'stops'} away.`}
           </p>
         </div>
         {game.stops >= ENCOUNTER_TUNING.opensAt && <button className="plain" disabled={game.rerolled} onClick={() => session.dispatch({ type: 'reroll' })}>{game.rerolled ? 'Already shuffled' : 'Shuffle once'}</button>}

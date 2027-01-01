@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
+import { STAMPS } from '../content/stamps';
 import { TUNING } from '../content/tuning';
 import { slotCost } from '../core/economy';
 import { formatCost, formatDelta, formatPercent, formatRate } from '../core/format';
@@ -7,7 +8,8 @@ import { isFull, isUnlocked, ownedCount, previewStore, priceOf } from '../core/g
 import { Decorate } from './Decorate';
 import { carName, Finds } from './Finds';
 import { BookIcon, BrushIcon, BuildIcon, GiftIcon, CoinIcon, LockIcon, StorageIcon, TypeTag, UndoIcon, WholeIcon } from './icons';
-import { session, TOUCH, useGame, type Panel } from './session';
+import { Journey, Stamps } from './Journey';
+import { session, TOUCH, useGame, type NotebookPage, type Panel } from './session';
 
 function Build() {
   const { game, ui } = useGame();
@@ -88,7 +90,23 @@ function Storage() {
   );
 }
 
+const PAGES: { id: NotebookPage; name: string }[] = [{ id: 'notes', name: 'Notes' }, { id: 'journey', name: 'Journey' }, { id: 'stamps', name: 'Stamps' }];
+
 function Notebook() {
+  const { game, ui } = useGame();
+  return (
+    <div className="book">
+      <div className="pages" role="group" aria-label="Notebook pages">
+        {PAGES.map((p) => <button key={p.id} className="plain" aria-pressed={ui.page === p.id} onClick={() => session.setUi({ page: p.id })}>{p.name}{p.id === 'stamps' && ` ${game.stamps.length} of ${STAMPS.length}`}</button>)}
+      </div>
+      {ui.page === 'notes' && <Notes />}
+      {ui.page === 'journey' && <Journey />}
+      {ui.page === 'stamps' && <Stamps />}
+    </div>
+  );
+}
+
+function Notes() {
   const { game } = useGame();
   return (
     <div className="notebook" data-testid="notebook">

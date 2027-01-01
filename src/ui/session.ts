@@ -2,7 +2,9 @@ import { useSyncExternalStore } from 'react';
 import { CAR, SECRET_PAIRS, type CarKind, type SecretId } from '../content/cars';
 import { Sound, type Effect } from '../audio/sound';
 import { FIND, type FindId } from '../content/finds';
+import { STAMPS } from '../content/stamps';
 import { TUNING } from '../content/tuning';
+import { WAVE_LINES } from '../content/waves';
 import { pairLink } from '../core/economy';
 import { aboard } from '../core/finds';
 import { formatCost, formatDelta } from '../core/format';
@@ -11,7 +13,8 @@ import {
   type Action, type Car, type GameEvent, type GameState, type LookPatch, type Placement, type Source,
 } from '../core/game';
 import { Scene } from '../render/scene';
-import { deserialize, load, REAL_KEY, save, serialize, TEST_KEY } from '../save/save';
+import { drawPostcard } from './postcard';
+import { backUp, deserialize, load, REAL_KEY, save, serialize, TEST_KEY } from '../save/save';
 
 export type Panel = 'build' | 'storage' | 'decorate' | 'finds' | 'notebook';
 
@@ -61,8 +64,14 @@ export interface Ui {
   readonly arrival: Extract<GameEvent, { type: 'arrived' }> | null;
   /** The find shown in the Finds tab. */
   readonly find: FindId | null;
+  /** The arrival gate of the next region is on screen. */
+  readonly gate: boolean;
+  readonly postcard: HTMLCanvasElement | null;
+  readonly page: NotebookPage;
   readonly pictures: Partial<Record<CarKind, string>>;
 }
+
+export type NotebookPage = 'notes' | 'journey' | 'stamps';
 
 export interface Snapshot {
   readonly game: GameState;
@@ -111,15 +120,16 @@ export class Session {
 
   constructor() {
     const loaded = load(window.localStorage, this.key);
-    const game = loaded.status === 'loaded' ? loaded.state : newGame(Date.now(), freshSeed());
+    const game = loaded.status === 'loaded' || loaded.status === 'restored' ? loaded.state : newGame(Date.now(), freshSeed());
     this.snapshot = {
       game,
       ui: {
         panel: game.train.length === 0 ? 'build' : null, settings: false, selected: null, hovered: null, drag: null,
         toasts: [], flashes: [], rateChange: null, discovery: null, away: null, elsewhere: false, saveFailed: false,
-        showingAll: false, pictures: {}, routes: false, scouting: null, arrival: null, find: null,
+        showingAll: false, pictures: {}, routes: false, scouting: null, arrival: null, find: null, gate: false, postcard: null, page: 'notes',
       },
     };
+    if (loaded.status === 'restored') this.toast('Your save was damaged', 'The backup from your last stop is running instead, so a little may be missing.', 20);
     if (loaded.status === 'damaged') {
       this.toast('Your save could not be read', 'A copy was kept, and a new train is ready. You can import a backup in Settings.', 20);
     }
@@ -323,12 +333,32 @@ export class Session {
         case 'arrived':
           this.scene.endVisit();
           this.setUi({ arrival: event });
+          backUp(window.localStorage, this.key, this.game);
           this.play('arrive');
           this.play(FIND[event.find.id].rarity, 0.8);
           break;
         case 'goal':
-          this.toast('You reached the end of the Meadow Line', 'The next region isn’t built yet. Keep rolling as long as you like.', 10);
+          this.play('legendary', 0.4);
+          this.select(null);
+          this.setUi({ gate: true, routes: false, arrival: null });
           break;
+        case 'greeted': {
+          const { kind, id, name } = event.car;
+          const lines = WAVE_LINES[kind];
+          this.play('common');
+          this.scene.celebrate(id, 'small');
+          this.toast(lines[event.line % lines.length] ?? '', `From ${name ?? `the ${CAR[kind].name}`}, with a tip of ${formatCost(event.tip)} coins`, 7);
+          break;
+        }
+        case 'stamped': {
+          const [first] = event.stamps;
+          this.play('milestone', 0.5);
+          this.toast(
+            event.stamps.length > 1 ? `${event.stamps.length} new stamps` : `New stamp: ${STAMPS.find((s) => s.id === first)?.name ?? ''}`,
+            event.stamps.length > 1 ? 'They’re in the Notebook, under Stamps.' : STAMPS.find((s) => s.id === first)?.goal,
+          );
+          break;
+        }
       }
     }
   }
@@ -424,9 +454,16 @@ export class Session {
   replaceGame(game: GameState): void {
     this.setGame(game);
     this.scene.panelOpen = false;
-    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null, routes: false, scouting: null, arrival: null });
+    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null, routes: false, scouting: null, arrival: null, gate: false, postcard: null });
     this.showTrain();
     this.save();
+  }
+
+  makePostcard(): void {
+    const art = this.scene.postcard();
+    this.setUi({ postcard: drawPostcard(art, this.game), gate: false });
+    this.play('paint');
+    this.dispatch({ type: 'postcard' });
   }
 
   reset(): void {

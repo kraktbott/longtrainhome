@@ -28,7 +28,7 @@ const arrival = (events: readonly GameEvent[]) => events.find((e) => e.type === 
 
 describe('route cards', () => {
   test('all Gentle before the third stop, then one of each, in different places', () => {
-    let s = game(cars('tea'), { stops: 1, trip: { route: { kind: 'gentle', scenery: 'poppies', encounter: null }, elapsed: 179, encounter: null } });
+    let s = game(cars('tea'), { stops: 1, trip: { route: { kind: 'gentle', scenery: 'poppies', encounter: null }, elapsed: 179, encounter: null, greeted: 0 } });
     s = tick(s, 1, 0).state;
     expect(s.routes.map((r) => r.kind)).toEqual(['gentle', 'gentle', 'gentle']);
     s = tick(act(s, { type: 'startTrip' }).state, 180, 0).state;

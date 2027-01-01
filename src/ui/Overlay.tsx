@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CAR } from '../content/cars';
 import { formatDelta, formatPercent } from '../core/format';
-import { reportOf, scout } from '../core/game';
+import { reportOf, scout, waving } from '../core/game';
 import { CAR_HEIGHT, CAR_WIDTH, PITCH } from '../render/cars';
 import { slotX } from '../render/scene';
 import { playing } from './Arrival';
 import { Breakdown } from './Breakdown';
 import { carName } from './Finds';
+import { WaveIcon } from './icons';
 import { session, useGame } from './session';
 
 /** Keeps its children over a point in the scene. `at` runs every frame. */
@@ -136,6 +137,25 @@ function EmptySlots() {
   });
 }
 
+/** Someone aboard would like a word. They wait as long as the trip lasts. */
+function Waver() {
+  const { game, ui } = useGame();
+  const wave = waving(game);
+  if (!wave || ui.drag || ui.routes) return null;
+  return (
+    <Pin
+      className="front" at={() => {
+        const p = session.scene.carPosition(wave.car.id);
+        return p && { x: Math.max(30, Math.min(window.innerWidth - 30, p.x)), y: p.y - 104 * session.scene.zoom };
+      }}
+    >
+      <div className="wave-holder">
+        <button className="wave panel" data-testid="wave" aria-label={`A passenger in ${carName(wave.car)} is waving`} onClick={() => session.dispatch({ type: 'greet' })}><WaveIcon /></button>
+      </div>
+    </Pin>
+  );
+}
+
 /** Says how much of the train is out of view, and takes you there. */
 function MoreCars() {
   const { ui } = useGame();
@@ -159,6 +179,7 @@ export function Overlay() {
       <LinkLabels />
       <DropLabels />
       <MoreCars />
+      <Waver />
     </div>
   );
 }
