@@ -71,6 +71,7 @@ export interface Ui {
   readonly pictures: Partial<Record<CarKind, string>>;
 }
 
+export type Graphics = 'auto' | 'full' | 'light';
 export type NotebookPage = 'notes' | 'journey' | 'stamps';
 
 export interface Snapshot {
@@ -80,7 +81,11 @@ export interface Snapshot {
 
 const SOUND_KEY = 'long-train-home.sound';
 const MOTION_KEY = 'long-train-home.reduced-motion';
+const GRAPHICS_KEY = 'long-train-home.graphics';
 const SAVE_EVERY = 10;
+/** Slower than this for a while, and automatic graphics switch to light. Phones saving power run at 30. */
+const SLOW_FPS = 27;
+const FPS_WINDOW = 4;
 const DRAG_THRESHOLD = 6;
 /** Fingers wobble more than a mouse does. */
 const TOUCH_THRESHOLD = 10;
@@ -95,13 +100,18 @@ export const TOUCH = window.matchMedia('(hover: none) and (pointer: coarse)').ma
 const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 
 export class Session {
-  // ?quality=low draws fewer pixels, for slow computers and automated tests.
-  private readonly lowQuality = new URLSearchParams(window.location.search).get('quality') === 'low';
+  // ?quality=full never steps down, and ?quality=low draws fewer pixels, for slow computers and automated tests.
+  private readonly asked = new URLSearchParams(window.location.search).get('quality');
+  private readonly lowQuality = this.asked === 'low';
   readonly scene = new Scene(this.lowQuality);
   readonly dev = new URLSearchParams(window.location.search).get('dev') === '1';
   /** Development only. */
   speed = 1;
   volumes = { music: 0.6, effects: 0.6 };
+  graphics: Graphics = 'auto';
+  /** Automatic graphics found this device too slow for full detail. */
+  struggling = false;
+  private pace = { frames: 0, seconds: -FPS_WINDOW, slow: 0 };
   private readonly sound: Sound;
   private readonly key = this.dev ? TEST_KEY : REAL_KEY;
   private snapshot: Snapshot;
@@ -156,8 +166,10 @@ export class Session {
   }
 
   async start(parent: HTMLElement): Promise<void> {
-    document.documentElement.dataset.quality = this.lowQuality ? 'low' : 'full';
+    const graphics = window.localStorage.getItem(GRAPHICS_KEY);
+    if (graphics === 'full' || graphics === 'light') this.graphics = graphics;
     await this.scene.start(parent);
+    this.applyGraphics();
     this.scene.onFrame((dt) => this.frame(dt));
     this.showTrain();
     document.addEventListener('visibilitychange', () => {
@@ -334,6 +346,8 @@ export class Session {
           this.scene.endVisit();
           this.setUi({ arrival: event });
           backUp(window.localStorage, this.key, this.game);
+          // Asks the browser not to clear the save when it tidies up. Firefox would interrupt with a question, so it is left alone.
+          if (event.stop === 5 && !navigator.userAgent.includes('Firefox')) void navigator.storage?.persist?.().catch(() => false);
           this.play('arrive');
           this.play(FIND[event.find.id].rarity, 0.8);
           break;
@@ -369,6 +383,7 @@ export class Session {
     this.aim();
     for (const place of this.pins) place();
     if (this.ui.elsewhere || document.hidden) return;
+    this.watchPace(dt);
     // A long gap means the computer slept, so it counts as time away.
     if (dt > 5) {
       this.comeBack();
@@ -480,6 +495,43 @@ export class Session {
     window.localStorage.setItem(MOTION_KEY, on ? '1' : '0');
     this.markMotion();
     this.notify();
+  }
+
+  get runsLight(): boolean {
+    return this.graphics === 'light' || (this.graphics === 'auto' && this.struggling);
+  }
+
+  private applyGraphics(): void {
+    document.documentElement.dataset.quality = this.lowQuality || this.runsLight ? 'low' : 'full';
+    this.scene.setPlain(this.runsLight);
+  }
+
+  setGraphics(graphics: Graphics): void {
+    this.graphics = graphics;
+    this.struggling = false;
+    this.pace = { frames: 0, seconds: 0, slow: 0 };
+    window.localStorage.setItem(GRAPHICS_KEY, graphics);
+    this.applyGraphics();
+    this.notify();
+  }
+
+  /** Steps down to light graphics after two slow stretches in a row. */
+  private watchPace(dt: number): void {
+    if (this.graphics !== 'auto' || this.struggling || this.asked !== null) return;
+    const { pace } = this;
+    // One long pause, such as switching windows, says nothing about speed.
+    if (dt > 0.5) {
+      this.pace = { frames: 0, seconds: 0, slow: pace.slow };
+      return;
+    }
+    pace.seconds += dt;
+    if (pace.seconds > 0) pace.frames += 1;
+    if (pace.seconds < FPS_WINDOW) return;
+    const slow = pace.frames / pace.seconds < SLOW_FPS ? pace.slow + 1 : 0;
+    this.pace = { frames: 0, seconds: 0, slow };
+    if (slow < 2) return;
+    this.struggling = true;
+    this.applyGraphics();
   }
 
   setVolumes(volumes: { music: number; effects: number }): void {

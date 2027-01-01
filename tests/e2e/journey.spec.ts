@@ -89,7 +89,7 @@ test('a train from the first release keeps everything', async ({ page }) => {
   await open(page, true);
   const before = (JSON.parse(old) as { game: { train: unknown[] } }).game.train.length;
   await expect(cars(page)).toHaveCount(before);
-  await expect.poll(async () => (await readSave(page, TEST_SAVE)).version).toBe(2);
+  await expect.poll(async () => (await readSave(page, TEST_SAVE)).version).toBe(3);
 });
 
 test('Space opens the routes even right after a purchase, without buying again', async ({ page }) => {

@@ -59,7 +59,7 @@ export function Stamps() {
   const { game } = useGame();
   return (
     <section className="stamps" data-testid="stamps">
-      <ul>{STAMPS.map((s) => <Stamp key={s.id} id={s.id} got={game.stamps.includes(s.id)} />)}</ul>
+      <ul tabIndex={0} aria-label="Stamps">{STAMPS.map((s) => <Stamp key={s.id} id={s.id} got={game.stamps.includes(s.id)} />)}</ul>
     </section>
   );
 }

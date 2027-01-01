@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CAR, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
 import { TUNING } from '../content/tuning';
 import { nextHint, suggest, type Hint, type Suggestion } from '../core/advice';
@@ -8,7 +8,17 @@ import { playing } from './Arrival';
 import { CloseIcon, CoinIcon } from './icons';
 import { GateArt } from './Journey';
 import { postcardFacts, trainTitle } from './postcard';
-import { session, TOUCH, useGame } from './session';
+import { session, TOUCH, useGame, type Graphics } from './session';
+
+/** Tab goes around inside an open dialog instead of wandering off behind it. */
+function keepInside(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'Tab') return;
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input, select, textarea')];
+  const [first, last] = [stops[0], stops.at(-1)];
+  const at = document.activeElement;
+  if (event.shiftKey && (at === first || at === event.currentTarget)) { event.preventDefault(); last?.focus(); }
+  if (!event.shiftKey && at === last) { event.preventDefault(); first?.focus(); }
+}
 
 function Dialog({ title, onClose, children, kind = '' }: { title: string; onClose: () => void; children: ReactNode; kind?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -18,7 +28,7 @@ function Dialog({ title, onClose, children, kind = '' }: { title: string; onClos
     return () => { if (before instanceof HTMLElement) before.focus(); };
   }, []);
   return (
-    <div className={`dialog panel ${kind}`} role="dialog" aria-label={title} tabIndex={-1} ref={ref}>
+    <div className={`dialog panel ${kind}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onKeyDown={keepInside}>
       <button className="close" aria-label="Close" onClick={onClose}><CloseIcon /></button>
       <h2>{title}</h2>
       {children}
@@ -127,6 +137,13 @@ function Settings() {
       <label className="check">
         <input type="checkbox" checked={session.reducedMotion} onChange={(e) => session.setReducedMotion(e.target.checked)} />
         Reduced motion
+      </label>
+      <label className="volume">Graphics
+        <select value={session.graphics} onChange={(e) => session.setGraphics(e.target.value as Graphics)}>
+          <option value="auto">Automatic{session.graphics === 'auto' && session.struggling ? ' (light)' : ''}</option>
+          <option value="full">Full</option>
+          <option value="light">Light, for slower devices</option>
+        </select>
       </label>
       <h3>Your save</h3>
       <p className="note">The game saves by itself in this browser. Export a copy to keep it safe or move it to another device.</p>

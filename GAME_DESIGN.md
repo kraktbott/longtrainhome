@@ -56,8 +56,9 @@ A small "Choose a route" button glows softly when a trip is available. It never 
 
 1. **Pick** one of three route cards. Each shows danger, cargo payout, and rare-find odds.
 2. **Travel.** Build, upgrade, decorate, and rearrange freely the whole time.
-3. **Encounter**, if the route has one, about halfway through. It resolves automatically.
-4. **Arrive.** Receive cargo coins and one find. The stop count goes up by 1.
+3. **Waves.** Twice a trip, from stop 2 on, a passenger waves from a window. Click for a few words and a tip worth 5 seconds of earnings. They wait for the whole trip, and a tip nobody collects arrives with the cargo.
+4. **Encounter**, if the route has one, about halfway through. It resolves automatically.
+5. **Arrive.** Receive cargo coins and one find. The stop count goes up by 1.
 
 Changing the train during a trip is always allowed. An encounter uses the train as it stands when the encounter begins.
 
@@ -323,8 +324,9 @@ Each car has three cosmetic slots: **paint, roof, and trim**. The engine has one
 Friends leaderboards are **not in version one 🔒**. These give players something to show off without a database:
 
 - **Postcard:** exports the whole train as a wide image with its name, length, charm, and distance. It works by download and copy to clipboard.
-- **Records page:** longest train, stops traveled, highest charm, finds collected, and best coins per second.
-- **Milestone stamps:** about 20 friendly goals, such as "Ten cars long" or "Every secret pair found." They give a cosmetic stamp, never power.
+- **Notebook pages:** Notes, Journey (the road to the gate, records, and postcards), and Stamps.
+- **Records:** longest train, stops traveled, distance, highest charm, finds collected, and best coins per second.
+- **Milestone stamps:** about 20 friendly goals, such as "Ten cars long" or "Every secret pair found." They give a cosmetic stamp, never power, and are never taken back. The list is in `src/content/stamps.ts`.
 
 Keep records in the save in a simple format so a leaderboard can be added later.
 
@@ -337,7 +339,7 @@ Keep records in the save in a simple format so a leaderboard can be added later.
 - **Bottom tray:** Build, Storage, Decorate, Finds, and Notebook (keys 1–5)
 - **Right panel:** the selected car; hidden when nothing is selected
 - **Route cards:** slide up over the landscape and can be dismissed
-- **Settings:** volume for music and effects, reduced motion, export save, import save, and reset with confirmation
+- **Settings:** volume for music and effects, reduced motion, graphics (automatic, full, or light), export save, import save, and reset with confirmation
 
 | Input | Action |
 | --- | --- |
@@ -397,7 +399,7 @@ All sound is generated in the browser 🔒.
 
 Reaching a new region takes a stop count and a coin toll. For region 2, that is **30 stops and 100 million coins**. The toll is spent.
 
-In version one, reaching that point shows the region 2 arrival gate and a "the line continues soon" message. Region 1 stays playable.
+In version one, reaching that point shows the region 2 arrival gate and a "the line continues soon" message. Region 1 stays playable. The toll is shown but not taken until region 2 exists, because paying for nothing would sting.
 
 | Region | Look | One new rule |
 | --- | --- | --- |
@@ -470,7 +472,7 @@ Build one region at a time in the order above. Each region is its own milestone 
 | Loading | Playable within 3 seconds on a normal home connection |
 | Download | Under 3 MB compressed |
 | Browsers | Current Chrome, Edge, Firefox, and Safari |
-| Saves | Automatic every 10 seconds and when the page is hidden or closed. An update never loses progress |
+| Saves | Automatic every 10 seconds and when the page is hidden or closed. An update never loses progress. A backup is kept at each stop, and the original is kept before an update changes a save |
 | Stability | No errors in the console during a 30-minute session |
 | Balance | Region 1 takes 5–8 simulated 15-minute sessions |
 | Layout value | A strong layout earns 1.4–1.8× the coins of the same train with no neighbor bonuses |

@@ -7,6 +7,7 @@ test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true
 type Point = { x: number; y: number };
 
 async function finger(page: Page, from: Point, to: Point, hold = 0): Promise<void> {
+  test.skip(process.env.BROWSER === 'webkit', 'Only Chromium can be sent raw touches');
   const cdp = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: Point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
   await send('touchStart', from);

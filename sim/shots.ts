@@ -75,7 +75,7 @@ async function shoot(browser: Browser, url: string, name: string, width: number,
   page.on('console', (m) => m.type() === 'error' && console.log(`${name}: ${m.text()}`));
   page.on('pageerror', (e) => console.log(`${name}: ${e.message}`));
   page.setDefaultTimeout(12_000);
-  await page.goto(`${url}?dev=1`);
+  await page.goto(`${url}?dev=1&quality=full`);
   await page.waitForSelector('.card img[src]');
   await states[name]?.(page);
   await page.addStyleTag({ content: '.dev, .dev-open { visibility: hidden; }' });

@@ -10,7 +10,7 @@ test('a new player buys a Tea Car, earns, and it survives a reload', async ({ pa
   await expect(page.getByTestId('coins')).not.toHaveText('0');
   await page.reload();
   await expect(cars(page)).toHaveCount(1);
-  expect((await readSave(page)).version).toBe(2);
+  expect((await readSave(page)).version).toBe(3);
 });
 
 test('dragging a car shows what every slot is worth, then moves it, and undo puts it back', async ({ page }) => {
@@ -134,7 +134,7 @@ test('upgrades and slots', async ({ page }) => {
   await cars(page).nth(1).click();
   const panel = page.getByTestId('car-panel');
   await expect(panel).toContainText('Level 12');
-  await panel.getByRole('button', { name: /^Upgrade \+1,/ }).click();
+  await panel.getByRole('button', { name: /^Upgrade \+1\D/ }).click();
   await expect(panel).toContainText('Level 13');
   await panel.getByRole('button', { name: /^Upgrade \+10/ }).click();
   await expect(panel).toContainText('Level 23');

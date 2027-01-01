@@ -2,6 +2,12 @@
 
 Newest first.
 
+- **2027-01-01. The region 2 toll is shown but not taken yet.** There is nothing to buy with it until the coast is built.
+- **2027-01-01. Passengers wave twice a trip for a small tip.** Section 15's fix for quiet trips. Uncollected tips still arrive, so nobody has to watch.
+- **2027-01-01. Postcards, records, and stamps are pages of the Notebook.** A sixth tab would not fit on phones.
+- **2027-01-01. Automatic graphics step down to light after 8 slow seconds.** No blur, reflection, or extra pixels. Real frame rates can't be measured here, so the game measures them itself.
+- **2027-01-01. Added `@axe-core/playwright` for tests only.** It checks accessibility rules far better than hand-written tests could.
+- **2027-01-01. CI plays the game in Chromium, Firefox, and WebKit.** Only Chrome is available in the build environment.
 - **2027-01-01. Phones get the same interface rearranged with CSS, not a separate one.** Connor asked for basics without major changes. Desktop layout is untouched.
 - **2027-01-01. On touch, a car lifts after a short hold, and a sideways swipe pans.** Otherwise every attempt to look along the train would rearrange it.
 - **2027-01-01. Encounters are decided 12 seconds after visitors arrive, not at once.** The review bought guard levels during an encounter and they were ignored. Now they count, and a trip has something to do in the middle.
