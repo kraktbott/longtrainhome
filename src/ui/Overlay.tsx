@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CAR } from '../content/cars';
-import { trainReport } from '../core/economy';
 import { formatDelta, formatPercent } from '../core/format';
+import { reportOf, scout } from '../core/game';
 import { CAR_HEIGHT, CAR_WIDTH, PITCH } from '../render/cars';
 import { slotX } from '../render/scene';
+import { playing } from './Arrival';
 import { Breakdown } from './Breakdown';
+import { carName } from './Finds';
 import { session, useGame } from './session';
 
 /** Keeps its children over a point in the scene. `at` runs every frame. */
@@ -56,10 +58,10 @@ function DropLabels() {
 }
 
 function LinkLabels() {
-  const { ui } = useGame();
+  const { game, ui } = useGame();
   const train = session.shownTrain();
   const tight = session.scene.zoom < 0.55;
-  return trainReport(train).links.map((link, i) => {
+  return reportOf(game, train).links.map((link, i) => {
     const a = train[i];
     const b = train[i + 1];
     if (!a || !b || link.kind === 'none') return null;
@@ -77,11 +79,14 @@ function LinkLabels() {
 function Cars() {
   const { game, ui } = useGame();
   const { zoom } = session.scene;
+  // Cars an encounter is going for, or would go for on the route being looked at.
+  const route = ui.scouting === null ? undefined : game.routes[ui.scouting];
+  const met = (route && ui.routes ? scout(game, route) : null) ?? playing(game);
   const size = { width: CAR_WIDTH * zoom, height: CAR_HEIGHT * zoom, marginLeft: (-CAR_WIDTH * zoom) / 2, marginTop: -CAR_HEIGHT * zoom };
   return game.train.map((car, i) => (
     <Pin key={car.id} at={() => session.scene.carPosition(car.id)}>
       <button
-        className="car-hit" style={size} aria-label={session.describeCar(car, i)} aria-pressed={ui.selected === car.id}
+        className={`car-hit ${met?.targets.includes(car.id) ? `target ${met.won ? 'safe' : ''}` : ''}`} style={size} aria-label={session.describeCar(car, i)} aria-pressed={ui.selected === car.id}
         data-testid="car" data-kind={car.kind} data-id={car.id}
         onPointerDown={(e) => session.press({ id: car.id }, e)}
         onPointerEnter={() => session.setUi({ hovered: car.id })}
@@ -105,7 +110,7 @@ function Tooltip() {
       }}
     >
       <div className="tooltip" role="tooltip">
-        <h3>{CAR[car.kind].name}</h3>
+        <h3>{carName(car)}</h3>
         <Breakdown game={game} car={car} />
         <small>Click for upgrades, or drag to move</small>
       </div>

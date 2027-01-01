@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { CARS, type CarKind } from '../content/cars';
+import { FINDS } from '../content/finds';
+import type { EncounterKind } from '../content/routes';
 import { TUNING } from '../content/tuning';
 import { act, applyAway, arrive, newGame, type GameState } from '../core/game';
 import { session, useGame } from './session';
@@ -36,6 +38,11 @@ function DevPanel() {
         <button onClick={() => set({ ...game, coins: game.coins + 1e6 })}>+1M</button>
         <button onClick={() => set({ ...game, coins: game.coins * 10 })}>×10</button>
         <button onClick={() => set(arrive(game).state)}>+1 stop</button>
+        <button onClick={() => set({ ...game, collection: { ...game.collection, stardust: game.collection.stardust + 100, found: Object.fromEntries(FINDS.map((f) => [f.id, 1])) } })}>All finds</button>
+        {(['bandits', 'storm', 'moths'] as EncounterKind[]).map((kind) => (
+          <button key={kind} onClick={() => set({ ...game, trip: { route: { kind: 'scenic', scenery: 'windmills', encounter: kind }, elapsed: 88, encounter: null } })}>Meet {kind}</button>
+        ))}
+        <button onClick={() => { session.scene.clock += 90; }}>Later in the day</button>
         <button onClick={() => set({ ...game, slots: Math.min(TUNING.maxSlots, game.slots + 1) })}>+1 slot</button>
       </div>
       <div>

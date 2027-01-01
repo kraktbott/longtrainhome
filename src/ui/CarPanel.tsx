@@ -1,16 +1,38 @@
 import { CAR } from '../content/cars';
+import { FIND, FINDS, type TrinketId } from '../content/finds';
 import { nextMilestone } from '../core/economy';
+import { trinketFits } from '../core/finds';
 import { TUNING } from '../content/tuning';
 import { formatCost, formatDelta } from '../core/format';
-import { findCar, isFull, previewUpgrade } from '../core/game';
+import { findCar, isFull, previewUpgrade, type Car } from '../core/game';
 import { Breakdown } from './Breakdown';
+import { carName } from './Finds';
 import { CloseIcon, CoinIcon, TypeTag } from './icons';
 import { session, useGame } from './session';
+
+/** Only shown once something fits this car. */
+function TrinketPicker({ car }: { car: Car }) {
+  const { game } = useGame();
+  const fits = FINDS.filter((f) => f.kind === 'trinket' && game.collection.found[f.id] && trinketFits(f.id, car)).map((f) => f.id as TrinketId);
+  if (fits.length === 0) return null;
+  const choose = (value: string) => {
+    const trinket = (value || car.trinket) as TrinketId;
+    session.dispatch({ type: 'equip', trinket, id: value ? car.id : null });
+  };
+  return (
+    <label className="pick">Trinket
+      <select value={car.trinket ?? ''} onChange={(e) => choose(e.target.value)}>
+        <option value="">None</option>
+        {fits.map((t) => <option key={t} value={t}>{FIND[t].name}</option>)}
+      </select>
+    </label>
+  );
+}
 
 export function CarPanel() {
   const { game, ui } = useGame();
   const car = ui.selected === null ? null : findCar(game, ui.selected);
-  if (!car || ui.drag) return null;
+  if (!car || ui.drag || ui.panel === 'decorate') return null;
   const spec = CAR[car.kind];
   const index = game.train.findIndex((c) => c.id === car.id);
   const stored = index < 0;
@@ -19,8 +41,8 @@ export function CarPanel() {
   return (
     <aside className="car-panel panel" aria-label={spec.name} data-testid="car-panel">
       <button className="close" aria-label="Close" onClick={() => session.select(null)}><CloseIcon /></button>
-      <h2>{spec.name}</h2>
-      <p className="sub"><TypeTag type={spec.type} /> <span className="num">Level {car.level}</span></p>
+      <h2>{carName(car)}</h2>
+      <p className="sub"><TypeTag type={spec.type} /> <span className="num">Level {car.level}</span>{car.name && <small>{spec.name}</small>}</p>
       {spec.base > 0 && (
         <div className="milestone">
           <div className="line"><i style={{ width: `${((car.level - from) / TUNING.levelsPerDoubling) * 100}%` }} /></div>
@@ -28,6 +50,7 @@ export function CarPanel() {
         </div>
       )}
       <Breakdown game={game} car={car} />
+      <TrinketPicker car={car} />
       <div className="upgrades">
         {([1, 10, 'max'] as const).map((count) => {
           const quote = previewUpgrade(game, car.id, count);

@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
+import { Arrival, EncounterBanner } from './Arrival';
 import { CarPanel } from './CarPanel';
 import { Dialogs } from './Dialogs';
 import DevPanel from './DevPanel';
 import { Overlay, TooltipLayer } from './Overlay';
+import { Routes } from './Routes';
 import { session } from './session';
 import { TopBar } from './TopBar';
 import { Tray } from './Tray';
 
 function onKey(event: KeyboardEvent): void {
   const target = event.target as HTMLElement;
-  if (target.matches('textarea, input:not([type=checkbox])')) return;
+  if (target.matches('textarea, select, input:not([type=checkbox])')) return;
   const { ui } = session;
   if (ui.elsewhere) return;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
@@ -23,13 +25,20 @@ function onKey(event: KeyboardEvent): void {
       if (ui.drag) session.cancelDrag();
       else if (ui.away) session.setUi({ away: null });
       else if (ui.settings) session.setUi({ settings: false });
+      else if (ui.routes) session.setUi({ routes: false, scouting: null });
       else if (ui.discovery) session.setUi({ discovery: null });
-      else if (ui.selected !== null) session.select(null);
-      else session.setUi({ panel: null });
+      else if (ui.arrival) session.setUi({ arrival: null });
+      else if (ui.selected !== null && ui.panel !== 'decorate') session.select(null);
+      else {
+        session.openPanel(null);
+        session.select(null);
+      }
       break;
     case '1': session.togglePanel('build'); break;
     case '2': session.togglePanel('storage'); break;
-    case '3': session.togglePanel('notebook'); break;
+    case '3': session.togglePanel('decorate'); break;
+    case '4': session.togglePanel('finds'); break;
+    case '5': session.togglePanel('notebook'); break;
     // The back of the train is on the left, so left means "toward the back".
     case 'ArrowLeft':
     case 'ArrowRight': {
@@ -49,7 +58,7 @@ function onKey(event: KeyboardEvent): void {
       // Space still presses a focused button.
       if (target.closest('button, input, label')) return;
       event.preventDefault();
-      session.dispatch({ type: 'startTrip' });
+      session.toggleRoutes();
       break;
   }
 }
@@ -69,7 +78,7 @@ function useScenePointer(): void {
       last = e.clientX;
     };
     const up = () => {
-      if (last !== null && moved < 5) session.select(null);
+      if (last !== null && moved < 5 && session.ui.panel !== 'decorate') session.select(null);
       last = null;
     };
     const wheel = (e: WheelEvent) => {
@@ -116,6 +125,9 @@ export function App() {
       <TopBar />
       <CarPanel />
       <Tray />
+      <Routes />
+      <Arrival />
+      <EncounterBanner />
       <TooltipLayer />
       <Dialogs />
       {session.dev && <DevPanel />}

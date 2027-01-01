@@ -1,16 +1,18 @@
 import { useSyncExternalStore } from 'react';
 import { CAR, SECRET_PAIRS, type CarKind, type SecretId } from '../content/cars';
+import { FIND, type FindId } from '../content/finds';
 import { TUNING } from '../content/tuning';
-import { pairLink, trainReport } from '../core/economy';
-import { formatCost, formatDelta, formatNumber } from '../core/format';
+import { pairLink } from '../core/economy';
+import { aboard } from '../core/finds';
+import { formatCost, formatDelta } from '../core/format';
 import {
-  act, applyAway, findCar, isFull, isUnlocked, newGame, previewPlacements, previewTrain, priceOf, tick,
-  type Action, type Car, type GameEvent, type GameState, type Placement, type Source,
+  act, applyAway, canStartTrip, findCar, isFull, isUnlocked, newGame, previewPlacements, previewTrain, priceOf, reportOf, tick,
+  type Action, type Car, type GameEvent, type GameState, type LookPatch, type Placement, type Source,
 } from '../core/game';
 import { Scene } from '../render/scene';
 import { deserialize, load, REAL_KEY, save, serialize, TEST_KEY } from '../save/save';
 
-export type Panel = 'build' | 'storage' | 'notebook';
+export type Panel = 'build' | 'storage' | 'decorate' | 'finds' | 'notebook';
 
 export interface Toast {
   readonly key: number;
@@ -51,6 +53,13 @@ export interface Ui {
   readonly elsewhere: boolean;
   readonly saveFailed: boolean;
   readonly showingAll: boolean;
+  /** The route cards are open. */
+  readonly routes: boolean;
+  /** The route card being looked at, so its targets can be marked on the train. */
+  readonly scouting: number | null;
+  readonly arrival: Extract<GameEvent, { type: 'arrived' }> | null;
+  /** The find shown in the Finds tab. */
+  readonly find: FindId | null;
   readonly pictures: Partial<Record<CarKind, string>>;
 }
 
@@ -64,6 +73,8 @@ const SAVE_EVERY = 10;
 const DRAG_THRESHOLD = 6;
 /** Pointers this close to the bottom edge are over the "store" area. */
 export const DROP_AREA = 132;
+
+const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 
 export class Session {
   // ?quality=low draws fewer pixels, for slow computers and automated tests.
@@ -86,13 +97,13 @@ export class Session {
 
   constructor() {
     const loaded = load(window.localStorage, this.key);
-    const game = loaded.status === 'loaded' ? loaded.state : newGame(Date.now());
+    const game = loaded.status === 'loaded' ? loaded.state : newGame(Date.now(), freshSeed());
     this.snapshot = {
       game,
       ui: {
         panel: game.train.length === 0 ? 'build' : null, settings: false, selected: null, hovered: null, drag: null,
         toasts: [], flashes: [], rateChange: null, discovery: null, away: null, elsewhere: false, saveFailed: false,
-        showingAll: false, pictures: {},
+        showingAll: false, pictures: {}, routes: false, scouting: null, arrival: null, find: null,
       },
     };
     if (loaded.status === 'damaged') {
@@ -192,7 +203,7 @@ export class Session {
 
   /** Names each link that has just formed, so a changed number always has a visible reason. */
   private flashNewLinks(before: GameState): void {
-    const list = (state: GameState) => trainReport(state.train).links.flatMap((link, i) => {
+    const list = (state: GameState) => reportOf(state).links.flatMap((link, i) => {
       const a = state.train[i];
       const b = state.train[i + 1];
       return a && b && link.kind !== 'none' ? [{ a: a.id, b: b.id, link, key: `${Math.min(a.id, b.id)}-${Math.max(a.id, b.id)}-${link.kind}` }] : [];
@@ -244,16 +255,23 @@ export class Session {
           break;
         }
         case 'departed':
+          this.setUi({ routes: false, scouting: null, arrival: null });
           break;
-        case 'arrived': {
-          const names = event.unlocked.map((k) => CAR[k].name);
-          this.toast(
-            `Stop ${event.stop}: cargo paid ${formatNumber(event.cargo)}`,
-            names.length ? `The ${names.join(' and ')} is now for sale.` : undefined,
-            names.length ? 9 : 6,
-          );
+        case 'styled':
+          for (const id of event.ids.slice(0, 1)) this.scene.celebrate(id, 'small');
           break;
-        }
+        case 'collected':
+          this.toast(`${FIND[event.find.id].name} is yours`, FIND[event.find.id].effect);
+          break;
+        case 'rerolled':
+        case 'renamed':
+          break;
+        case 'encounter':
+          this.scene.encounter(event.report);
+          break;
+        case 'arrived':
+          this.setUi({ arrival: event });
+          break;
         case 'goal':
           this.toast('You reached the end of the Meadow Line', 'The next region isn’t built yet. Keep rolling as long as you like.', 10);
           break;
@@ -352,13 +370,13 @@ export class Session {
   replaceGame(game: GameState): void {
     this.setGame(game);
     this.scene.panelOpen = false;
-    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null });
+    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null, routes: false, scouting: null, arrival: null });
     this.showTrain();
     this.save();
   }
 
   reset(): void {
-    this.replaceGame(newGame(Date.now()));
+    this.replaceGame(newGame(Date.now(), freshSeed()));
     this.setUi({ settings: false, panel: 'build' });
   }
 
@@ -386,8 +404,9 @@ export class Session {
   private showTrain(): void {
     const cars = this.shownTrain();
     this.scene.show({
-      cars, links: trainReport(cars).links, slots: this.game.slots,
-      held: this.ui.drag?.car ?? null, travelling: this.game.tripElapsed !== null,
+      cars, links: reportOf(this.game, cars).links, slots: this.game.slots,
+      held: this.ui.drag?.car ?? null, travelling: this.game.trip !== null,
+      place: this.game.trip?.route.scenery ?? null, moonlight: this.game.collection.moonlight, fox: aboard(this.game).includes('fox'),
     });
   }
 
@@ -466,7 +485,7 @@ export class Session {
   // ---------- Shortcuts used by buttons and keys ----------
 
   select(id: number | null): void {
-    this.scene.panelOpen = id !== null && findCar(this.game, id) !== null;
+    this.scene.panelOpen = this.ui.panel !== 'decorate' && id !== null && findCar(this.game, id) !== null;
     this.setUi({ selected: id, hovered: null });
     const index = this.game.train.findIndex((c) => c.id === id);
     if (index >= 0) this.scene.reveal(index);
@@ -497,7 +516,26 @@ export class Session {
   }
 
   togglePanel(panel: Panel): void {
-    this.setUi({ panel: this.ui.panel === panel ? null : panel });
+    this.openPanel(this.ui.panel === panel ? null : panel);
+  }
+
+  openPanel(panel: Panel | null): void {
+    this.setUi({ panel, routes: false, scouting: null });
+    // Decorating replaces the car panel, and starts with a car to dress.
+    const { selected } = this.ui;
+    this.select(panel === 'decorate' && selected === null ? (this.game.train[0]?.id ?? null) : selected);
+  }
+
+  /** Space, or the button at the top. */
+  toggleRoutes(): void {
+    if (!canStartTrip(this.game)) return;
+    const routes = !this.ui.routes;
+    if (routes) this.select(null);
+    this.setUi({ routes, scouting: null, arrival: null, ...(routes ? { panel: null } : {}) });
+  }
+
+  wear(id: number, look: LookPatch): void {
+    this.dispatch({ type: 'decorate', id, look });
   }
 
   toggleAll(): void {
@@ -516,8 +554,8 @@ export class Session {
   }
 
   describeCar(car: Car, index: number): string {
-    const earns = trainReport(this.game.train).cars[index]?.earnings ?? 0;
-    return `${CAR[car.kind].name}, level ${car.level}, car ${index + 1}, ${formatDelta(earns).replace('+', 'earns ')}`;
+    const earns = reportOf(this.game).cars[index]?.earnings ?? 0;
+    return `${car.name ? `${car.name}, ` : ''}${CAR[car.kind].name}, level ${car.level}, car ${index + 1}, ${formatDelta(earns).replace('+', 'earns ')}`;
   }
 }
 

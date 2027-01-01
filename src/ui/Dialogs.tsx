@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CAR, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
 import { nextHint, suggest, type Hint, type Suggestion } from '../core/advice';
+import { awayCap } from '../core/game';
 import { formatDuration, formatNumber, formatPercent } from '../core/format';
+import { playing } from './Arrival';
 import { CloseIcon, CoinIcon } from './icons';
 import { session, useGame } from './session';
 
@@ -33,12 +35,12 @@ function suggestionText(s: Suggestion): string {
 function followSuggestion(s: Suggestion): void {
   session.setUi({ away: null });
   if (s.type === 'upgrade') session.select(s.car.id);
-  else if (s.type === 'trip') session.dispatch({ type: 'startTrip' });
+  else if (s.type === 'trip') session.toggleRoutes();
   else session.setUi({ panel: 'build' });
 }
 
 const SUGGESTION_BUTTON: Record<Suggestion['type'], string> = {
-  car: 'Open Build', slot: 'Open Build', upgrade: 'Show me', trip: 'Set off',
+  car: 'Open Build', slot: 'Open Build', upgrade: 'Show me', trip: 'Choose a route',
 };
 
 function Welcome() {
@@ -50,7 +52,7 @@ function Welcome() {
     <Dialog title="Welcome back" onClose={close}>
       <p>You were away for {formatDuration(ui.away.seconds)}. The train kept rolling and earned</p>
       <p className="big num"><CoinIcon size={28} />{formatNumber(ui.away.coins)}</p>
-      <p className="note">Half of its usual pace{ui.away.capped ? ', for the first 8 hours' : ''}.</p>
+      <p className="note">Half of its usual pace{ui.away.capped ? ', for the first ' + Math.round(awayCap(game) / 3600) + ' hours' : ''}.</p>
       {next && <p>{suggestionText(next)}</p>}
       <div className="row">
         {next && <button className="buy" onClick={() => followSuggestion(next)}>{SUGGESTION_BUTTON[next.type]}</button>}
@@ -138,9 +140,11 @@ const HINTS: Record<Hint, string> = {
   'first-car': 'Buy the Tea Car below to start earning.',
   'first-upgrade': 'Click the Tea Car to upgrade it.',
   'second-car': 'You can afford the Sleeper now.',
-  'first-trip': 'Set off when you’re ready. New cars wait at the stops.',
+  'first-trip': 'Choose a route when you’re ready. New cars wait at the stops.',
   travelling: 'Cars affect the ones beside them. Food likes Nature, and there’s a Greenhouse at the next stop.',
   'first-neighbors': 'Food and Nature help each other. Drag a car to put them side by side.',
+  'first-find': 'Open Decorate to try on the Window Boxes. Charm makes rare finds likelier.',
+  'first-guard': 'Scenic and Wild routes are open. A Guard Car keeps cargo safe there.',
   'first-slot': 'The train is full. You can buy another slot in Build.',
 };
 
@@ -153,7 +157,7 @@ function Messages() {
       {ui.toasts.map((t) => (
         <div key={t.key} className="toast" data-testid="toast"><b>{t.text}</b>{t.detail && <span>{t.detail}</span>}</div>
       ))}
-      {hint && !ui.drag && ui.toasts.length === 0 && !ui.discovery && <div className="hint" data-testid="hint">{HINTS[hint]}</div>}
+      {hint && !ui.drag && ui.toasts.length === 0 && !ui.discovery && !ui.arrival && !playing(game) && <div className="hint" data-testid="hint">{HINTS[hint]}</div>}
     </div>
   );
 }
