@@ -4,7 +4,9 @@ import { TUNING } from '../content/tuning';
 import { slotCost } from '../core/economy';
 import { formatCost, formatDelta, formatPercent, formatRate } from '../core/format';
 import { isFull, isUnlocked, ownedCount, previewStore, priceOf } from '../core/game';
-import { BookIcon, BuildIcon, CoinIcon, LockIcon, StorageIcon, TypeTag, UndoIcon } from './icons';
+import { Decorate } from './Decorate';
+import { carName, Finds } from './Finds';
+import { BookIcon, BrushIcon, BuildIcon, GiftIcon, CoinIcon, LockIcon, StorageIcon, TypeTag, UndoIcon } from './icons';
 import { session, useGame, type Panel } from './session';
 
 function Build() {
@@ -43,7 +45,7 @@ function Build() {
             <img src={ui.pictures[car.kind]} alt="" draggable={false} />
             <h3>{car.name}</h3>
             <TypeTag type={car.type} />
-            <p className="own">{car.base ? `from ${formatRate(car.base)}/s` : 'Not needed yet'}</p>
+            <p className="own">{car.base ? `from ${formatRate(car.base)}/s` : 'Protects cargo'}</p>
             <p className={`own ${full ? 'full' : ''}`}>{full ? 'Goes to storage' : owned ? `You have ${owned}` : 'New'}</p>
             <button
               className="buy" disabled={!affordable} aria-label={`Buy ${session.describePrice(car.kind)}`}
@@ -76,7 +78,7 @@ function Storage() {
       {game.storage.map((car) => (
         <div key={car.id} className={`card ready ${ui.selected === car.id ? 'picked' : ''}`} data-stored={car.id} onPointerDown={(e) => session.press({ id: car.id }, e)}>
           <img src={ui.pictures[car.kind]} alt="" draggable={false} />
-          <h3>{CAR[car.kind].name}</h3>
+          <h3>{carName(car)}</h3>
           <TypeTag type={CAR[car.kind].type} />
           <p className="own">Level {car.level}</p>
           <button className="plain" onClick={() => { if (!session.wasDrag()) session.select(car.id); }}>Look closer</button>
@@ -121,7 +123,7 @@ function Notebook() {
         <h3>Variety</h3>
         <p>Every different kind of car adds {formatPercent(TUNING.varietyPerType)} to the whole train. Guard Cars don’t count.</p>
         <h3>Keys</h3>
-        <p className="keys"><kbd>←</kbd><kbd>→</kbd> pick a car · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move it · <kbd>U</kbd> upgrade · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> set off · <kbd>A</kbd> whole train</p>
+        <p className="keys"><kbd>←</kbd><kbd>→</kbd> pick a car · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move it · <kbd>U</kbd> upgrade · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> routes · <kbd>A</kbd> whole train</p>
       </section>
     </div>
   );
@@ -130,12 +132,15 @@ function Notebook() {
 const TABS: { id: Panel; name: string; icon: ReactNode }[] = [
   { id: 'build', name: 'Build', icon: <BuildIcon /> },
   { id: 'storage', name: 'Storage', icon: <StorageIcon /> },
+  { id: 'decorate', name: 'Decorate', icon: <BrushIcon /> },
+  { id: 'finds', name: 'Finds', icon: <GiftIcon /> },
   { id: 'notebook', name: 'Notebook', icon: <BookIcon /> },
 ];
 
 export function Tray() {
   const { game, ui } = useGame();
   const { drag } = ui;
+  if (ui.routes && !game.trip && !drag) return null;
   if (drag) {
     const fromTrain = 'id' in drag.source && game.train.some((c) => c.id === drag.car.id);
     return (
@@ -145,11 +150,13 @@ export function Tray() {
     );
   }
   return (
-    <footer className={`tray ${ui.selected === null ? '' : 'beside'}`}>
+    <footer className={`tray ${ui.selected === null || ui.panel === 'decorate' ? '' : 'beside'}`}>
       {ui.panel && (
         <div className="tray-panel panel" role="region" aria-label={TABS.find((t) => t.id === ui.panel)?.name}>
           {ui.panel === 'build' && <Build />}
           {ui.panel === 'storage' && <Storage />}
+          {ui.panel === 'decorate' && <Decorate />}
+          {ui.panel === 'finds' && <Finds />}
           {ui.panel === 'notebook' && <Notebook />}
         </div>
       )}

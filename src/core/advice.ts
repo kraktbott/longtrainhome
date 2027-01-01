@@ -1,7 +1,7 @@
 import { CARS, type CarSpec } from '../content/cars';
 import { TUNING } from '../content/tuning';
-import { slotCost, trainReport } from './economy';
-import { canStartTrip, isFull, isUnlocked, ownedCount, previewUpgrade, priceOf, type Car, type GameState } from './game';
+import { slotCost } from './economy';
+import { canStartTrip, isFull, isUnlocked, ownedCount, previewUpgrade, priceOf, reportOf, type Car, type GameState } from './game';
 
 export type Suggestion =
   | { readonly type: 'car'; readonly car: CarSpec }
@@ -28,18 +28,22 @@ export function suggest(state: GameState): Suggestion | null {
   return canStartTrip(state) ? { type: 'trip' } : null;
 }
 
-export type Hint = 'first-car' | 'first-upgrade' | 'second-car' | 'first-trip' | 'travelling' | 'first-neighbors' | 'first-slot';
+export type Hint = 'first-car' | 'first-upgrade' | 'second-car' | 'first-trip' | 'travelling' | 'first-neighbors' | 'first-slot' | 'first-find' | 'first-guard';
 
 /** The one line of help that fits this moment, for new players only. Null once they know the ropes. */
 export function nextHint(state: GameState): Hint | null {
-  if (state.stops >= 3) return null;
+  if (state.stops >= 3) {
+    const newToRoutes = state.stops < 6 && state.stats.trips.scenic + state.stats.trips.wild < 2;
+    return newToRoutes && !state.trip && ownedCount(state, 'guard') === 0 ? 'first-guard' : null;
+  }
   const owned = state.train.length + state.storage.length;
   if (owned === 0) return 'first-car';
   if (state.stops > 0) {
     const has = (kind: Car['kind']) => state.train.some((c) => c.kind === kind);
-    const linked = trainReport(state.train).links.some((l) => l.effect > 0);
+    const linked = reportOf(state).links.some((l) => l.effect > 0);
     if (!linked && has('greenhouse') && (has('tea') || has('bakery'))) return 'first-neighbors';
     if (isFull(state) && slotCost(state.slots) <= state.coins) return 'first-slot';
+    if (state.stops === 1 && state.collection.found.boxes && !state.train.some((c) => c.look)) return 'first-find';
     return null;
   }
   if (owned === 1) {
@@ -48,5 +52,5 @@ export function nextHint(state: GameState): Hint | null {
     if (tea && tea.level < 4 && previewUpgrade(state, tea.id, 1).affordable) return 'first-upgrade';
   }
   if (canStartTrip(state)) return 'first-trip';
-  return state.tripElapsed !== null ? 'travelling' : null;
+  return state.trip !== null ? 'travelling' : null;
 }

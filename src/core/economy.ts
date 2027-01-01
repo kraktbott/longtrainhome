@@ -2,13 +2,27 @@ import {
   CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS,
   type CarKind, type SecretPair,
 } from '../content/cars';
+import type { TrinketId } from '../content/finds';
 import { TUNING } from '../content/tuning';
 
 /** The parts of a car that decide what it earns. */
 export interface Earner {
   readonly kind: CarKind;
   readonly level: number;
+  readonly trinket?: TrinketId;
 }
+
+/** What finds do to earnings. Built by `perksFor`. */
+export interface Perks {
+  /** Food cars also get neighbor bonuses from cars two slots away. */
+  readonly chef: boolean;
+  /** Lively and Quiet cars don't bother each other. */
+  readonly drummer: boolean;
+  /** Bonus for the car carrying each trinket, such as 0.2. */
+  readonly trinkets: Readonly<Partial<Record<TrinketId, number>>>;
+}
+
+export const NO_PERKS: Perks = { chef: false, drummer: false, trinkets: {} };
 
 // ---------- Prices ----------
 
@@ -132,6 +146,9 @@ export interface CarReport {
   readonly solo: number;
   /** Sum of both neighbors' effects, such as 0.5 or -0.25. */
   readonly neighborBonus: number;
+  /** The part of `neighborBonus` that reaches over from two slots away. */
+  readonly farBonus: number;
+  readonly trinketBonus: number;
   /** Coins per second including neighbors and variety. */
   readonly earnings: number;
 }
@@ -147,32 +164,45 @@ export interface TrainReport {
   readonly totalWithoutNeighbors: number;
 }
 
-function computeTrain(cars: readonly Earner[]): TrainReport {
+/** With the Traveling Chef aboard, what a Food car gets from the car two slots away. Only good news travels that far. */
+function farEffect(cars: readonly Earner[], i: number, other: number): number {
+  const car = cars[i];
+  const far = cars[other];
+  if (!car || !far || CAR[car.kind].type !== 'food') return 0;
+  return Math.max(0, pairLink(car.kind, far.kind, false).effect);
+}
+
+function computeTrain(cars: readonly Earner[], perks: Perks): TrainReport {
   const solo = cars.map(soloEarnings);
   const secrets = activeSecrets(cars, solo);
-  const links = secrets.map((on, i) => pairLink((cars[i] as Earner).kind, (cars[i + 1] as Earner).kind, on));
+  const links = secrets.map((on, i) => {
+    const link = pairLink((cars[i] as Earner).kind, (cars[i + 1] as Earner).kind, on);
+    return perks.drummer && link.kind === 'penalty' ? NO_LINK : link;
+  });
   const earningTypes = new Set(cars.filter((c) => CAR[c.kind].base > 0).map((c) => c.kind)).size;
   const variety = 1 + TUNING.varietyPerType * Math.max(0, earningTypes - 1);
   let total = 0;
   let plain = 0;
   const reports = solo.map((own, i) => {
-    const neighborBonus = (links[i - 1]?.effect ?? 0) + (links[i]?.effect ?? 0);
-    const earnings = own * (1 + neighborBonus) * variety;
+    const farBonus = perks.chef ? farEffect(cars, i, i - 2) + farEffect(cars, i, i + 2) : 0;
+    const neighborBonus = (links[i - 1]?.effect ?? 0) + (links[i]?.effect ?? 0) + farBonus;
+    const trinket = cars[i]?.trinket;
+    const trinketBonus = (trinket && perks.trinkets[trinket]) ?? 0;
+    const earnings = own * (1 + neighborBonus + trinketBonus) * variety;
     total += earnings;
-    plain += own * variety;
-    return { solo: own, neighborBonus, earnings };
+    plain += own * (1 + trinketBonus) * variety;
+    return { solo: own, neighborBonus, farBonus, trinketBonus, earnings };
   });
   return { cars: reports, links, earningTypes, variety, total, totalWithoutNeighbors: plain };
 }
 
-const cache = new WeakMap<readonly Earner[], TrainReport>();
+const cache = new WeakMap<readonly Earner[], { readonly perks: Perks; readonly report: TrainReport }>();
 
 /** Full earnings breakdown. Trains are never changed in place, so results are remembered per array. */
-export function trainReport(cars: readonly Earner[]): TrainReport {
-  let report = cache.get(cars);
-  if (!report) {
-    report = computeTrain(cars);
-    cache.set(cars, report);
-  }
+export function trainReport(cars: readonly Earner[], perks: Perks = NO_PERKS): TrainReport {
+  const known = cache.get(cars);
+  if (known?.perks === perks) return known.report;
+  const report = computeTrain(cars, perks);
+  cache.set(cars, { perks, report });
   return report;
 }

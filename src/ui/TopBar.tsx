@@ -1,7 +1,10 @@
-import { trainReport } from '../core/economy';
+import { ENCOUNTER, ROUTE, SCENERY } from '../content/routes';
+import { charmBoost, totalCharm } from '../core/finds';
 import { formatDelta, formatNumber, formatPercent, formatRate } from '../core/format';
-import { canStartTrip, cargoNow, nextUnlock, tripLength } from '../core/game';
-import { CoinIcon, GearIcon } from './icons';
+import { canStartTrip, cargoNow, nextUnlock, reportOf, scout, tripLength } from '../core/game';
+import { forecast } from '../core/encounter';
+import { CharmIcon, CoinIcon, GearIcon, RouteIcon } from './icons';
+import { ForecastTag } from './Routes';
 import { session, useGame } from './session';
 
 function clock(seconds: number): string {
@@ -10,36 +13,41 @@ function clock(seconds: number): string {
 }
 
 function Trip() {
-  const { game } = useGame();
+  const { game, ui } = useGame();
   const next = nextUnlock(game);
   const nextStop = game.stops + 1;
   const length = tripLength(game);
   const lasts = `${length / 60} ${length === 60 ? 'minute' : 'minutes'}`;
-  if (game.tripElapsed !== null) {
-    const done = game.tripElapsed / length;
-    const left = clock(length - game.tripElapsed);
+  if (game.trip) {
+    const { route, elapsed, encounter } = game.trip;
+    const done = elapsed / length;
+    const left = clock(length - elapsed);
+    const ahead = encounter ? null : scout(game, route);
     return (
       <div className="trip panel" data-testid="trip">
-        <span>Stop {nextStop} in <b className="num">{left}</b></span>
-        <div className="line" role="progressbar" aria-label={`Trip to stop ${nextStop}`} aria-valuenow={Math.round(done * 100)}>
+        <span>Stop {nextStop} in <b className="num">{left}</b> <em>{ROUTE[route.kind].name}, {SCENERY.find((s) => s.id === route.scenery)?.name}</em></span>
+        <div className={`line ${route.encounter ? 'halfway' : ''}`} role="progressbar" aria-label={`Trip to stop ${nextStop}`} aria-valuenow={Math.round(done * 100)}>
           <i style={{ width: `${done * 100}%` }} />
         </div>
-        <small>{next?.unlockStop === nextStop ? `The ${next.name} is waiting there` : `Cargo pays ${formatNumber(cargoNow(game))}`}</small>
+        {ahead
+          ? <small>{ENCOUNTER[ahead.kind].name} ahead <ForecastTag value={forecast(ahead)} /></small>
+          : <small>{next?.unlockStop === nextStop ? `The ${next.name} is waiting there` : `Cargo pays ${formatNumber(cargoNow(game))}`}</small>}
       </div>
     );
   }
   if (!canStartTrip(game)) return null;
   return (
-    <button className="trip trip-ready" data-testid="set-off" onClick={() => session.dispatch({ type: 'startTrip' })}>
-      <b>Set off for stop {nextStop}</b>
-      <small>{next?.unlockStop === nextStop ? `${lasts} · unlocks the ${next.name}` : `${lasts} · cargo pays ${formatNumber(cargoNow(game))}`}</small>
+    <button className={`trip trip-ready ${ui.routes ? 'open' : ''}`} data-testid="choose-route" aria-expanded={ui.routes} onClick={() => session.toggleRoutes()}>
+      <b><RouteIcon /> Choose a route</b>
+      <small>{next?.unlockStop === nextStop ? `${lasts} to stop ${nextStop} and the ${next.name}` : `${lasts} to stop ${nextStop}`}</small>
     </button>
   );
 }
 
 export function TopBar() {
   const { game, ui } = useGame();
-  const report = trainReport(game.train);
+  const report = reportOf(game);
+  const charm = totalCharm(game);
   const neighbors = report.totalWithoutNeighbors > 0 ? report.total / report.totalWithoutNeighbors - 1 : 0;
   return (
     <header className="top">
@@ -53,6 +61,7 @@ export function TopBar() {
             </span>
           )}
         </div>
+        {game.stops > 0 && <div className="charm-line" data-testid="charm"><CharmIcon /> <span className="num">{charm}</span> charm</div>}
         <div className="why" id="rate-why" role="tooltip">
           <h3>Where {formatRate(report.total)}/s comes from</h3>
           <table className="breakdown">
@@ -62,6 +71,7 @@ export function TopBar() {
               <tr><th>Variety<small>{report.earningTypes} {report.earningTypes === 1 ? 'kind' : 'kinds'} of car. Each new kind adds 8%.</small></th><td>×{report.variety.toFixed(2)}</td></tr>
             </tbody>
           </table>
+          {game.stops > 0 && <p className="note">Charm makes rare finds {charmBoost(charm).toFixed(2)}× as likely. Earn it in Decorate.</p>}
         </div>
       </div>
       <Trip />

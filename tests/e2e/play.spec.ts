@@ -10,7 +10,7 @@ test('a new player buys a Tea Car, earns, and it survives a reload', async ({ pa
   await expect(page.getByTestId('coins')).not.toHaveText('0');
   await page.reload();
   await expect(cars(page)).toHaveCount(1);
-  expect((await readSave(page)).version).toBe(1);
+  expect((await readSave(page)).version).toBe(2);
 });
 
 test('dragging a car shows what every slot is worth, then moves it, and undo puts it back', async ({ page }) => {
@@ -98,10 +98,12 @@ test('a full trip pays cargo, unlocks a car, and a neighbor bonus is explained',
   await buy(page, 'Tea Car').click();
   await tool(page, '+1K coins');
   await buy(page, 'Sleeper').click();
-  await page.getByTestId('set-off').click();
+  await page.getByTestId('choose-route').click();
+  await page.getByTestId('set-off').first().click();
   await expect(page.getByTestId('trip')).toContainText('Greenhouse');
   await tool(page, '60× speed');
-  await expect(page.getByTestId('toast')).toContainText('Stop 1', { timeout: 15_000 });
+  await expect(page.getByTestId('arrival')).toContainText('Stop 1', { timeout: 15_000 });
+  await expect(page.getByTestId('arrival')).toContainText('Window Boxes');
   await tool(page, '1× speed');
   await buy(page, 'Greenhouse').click();
   await expect(page.getByTestId('link')).toHaveCount(0);
@@ -115,7 +117,7 @@ test('a full trip pays cargo, unlocks a car, and a neighbor bonus is explained',
 test('finding a secret pair shows its moment and fills the notebook', async ({ page }) => {
   await open(page, true);
   await tool(page, 'All ten, to arrange');
-  await page.keyboard.press('3');
+  await page.keyboard.press('5');
   await expect(page.getByTestId('notebook')).toContainText('???');
   const tea = page.locator('[data-testid=car][data-kind=tea]');
   await tea.click();

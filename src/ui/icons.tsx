@@ -36,3 +36,9 @@ export const StorageIcon = () => <Svg><path d="M2 5l6-3 6 3v8H2zM5 13V8h6v5M5 10
 export const BookIcon = () => <Svg><path d="M8 4c-1.500-1-3.500-1.300-6-1v9c2.500-.3 4.500 0 6 1 1.500-1 3.500-1.300 6-1V3c-2.500-.3-4.500 0-6 1zM8 4v9" /></Svg>;
 export const CloseIcon = () => <Svg><path d="M4 4l8 8M12 4l-8 8" /></Svg>;
 export const LockIcon = () => <Svg size={14}><rect x="3" y="7" width="10" height="7" rx="1.500" /><path d="M5 7V5a3 3 0 0 1 6 0v2" /></Svg>;
+
+export const CharmIcon = () => <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" className="inline"><path d="M8 1.500c.8 3.700 2.300 5.200 6.500 6.500-4.200 1.300-5.700 2.800-6.500 6.500C7.200 10.800 5.700 9.300 1.500 8 5.700 6.700 7.200 5.200 8 1.500z" fill="#b07ad0" /></svg>;
+export const DustIcon = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" className="inline"><path d="M8 1l1.700 4.700L14.500 7l-4.400 2L9 14l-2.500-4.300L1.500 9l4-3z" fill="#e9b75a" /></svg>;
+export const RouteIcon = () => <Svg><path d="M4 13c6 0 1-6 5-7 2-.5 3-1.500 3-3M10 4.500L12 2.500l2 2" /><circle cx="3.500" cy="13" r="1.200" /></Svg>;
+export const BrushIcon = () => <Svg><path d="M13.500 2.500L7 9M7 9c-2-1-4 0-4 2 0 1.500-1 2-1.500 2C3.500 14.500 8 14 8 11c0-1-.5-1.500-1-2z" /></Svg>;
+export const GiftIcon = () => <Svg><path d="M2.500 7h11v6.500h-11zM2 4.500h12V7H2zM8 4.500v9M8 4.500C6 1 3.500 2.500 5 4.500M8 4.500c2-3.500 4.500-2 3 0" /></Svg>;

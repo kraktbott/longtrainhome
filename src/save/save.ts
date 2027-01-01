@@ -1,8 +1,13 @@
 import { CAR, SECRET_PAIRS, type CarKind } from '../content/cars';
+import { FIND, FIND_TUNING, FINDS, type FindId, type PassengerId, type RoofId, type TrimId, type TrinketId } from '../content/finds';
+import { ACCENTS, NAME_LIMIT, PAINT, type AccentId, type PaintId } from '../content/looks';
+import { ENCOUNTER, ROUTE, SCENERY, type EncounterKind, type RouteKind, type SceneryId } from '../content/routes';
 import { TUNING } from '../content/tuning';
-import { newGame, type Car, type GameState } from '../core/game';
+import type { EncounterReport } from '../core/encounter';
+import { EMPTY_COLLECTION, trinketFits, type Collection, type Look } from '../core/finds';
+import { deal, newGame, type Car, type GameState, type RouteCard, type Trip } from '../core/game';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 // A save is { version, game }, where game is GameState without its undo history.
 // Add a migration below before changing that shape.
@@ -10,7 +15,16 @@ export const SAVE_VERSION = 1;
 type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
 
 /** migrations[n] turns a version n save into version n + 1. */
-const migrations: Record<number, Migration> = {};
+const migrations: Record<number, Migration> = {
+  /** Milestone 2 added routes, finds, and looks. A trip under way becomes a Gentle one. */
+  1: (old) => {
+    const game = isObject(old.game) ? old.game : {};
+    const { tripElapsed, ...rest } = game;
+    const fresh = newGame(0, typeof game.lastSeen === 'number' ? Math.floor(game.lastSeen) % 2 ** 32 : 1);
+    const trip = typeof tripElapsed === 'number' ? { route: { kind: 'gentle', scenery: 'poppies', encounter: null }, elapsed: tripElapsed, encounter: null } : null;
+    return { version: 2, game: { ...rest, trip, seed: fresh.seed, routes: [], rerolled: false } };
+  },
+};
 
 export function serialize(state: GameState): string {
   const game: Partial<GameState> = { ...state };
@@ -37,8 +51,62 @@ function cars(v: unknown, name: string): Car[] {
   if (!Array.isArray(v)) throw new SaveError(`Bad value for ${name}`);
   return v.map((c: unknown) => {
     if (!isObject(c) || typeof c.kind !== 'string' || !Object.hasOwn(CAR, c.kind)) throw new SaveError(`Unknown car in ${name}`);
-    return { id: whole(c.id, 'car id', 1), kind: c.kind as CarKind, level: Math.min(whole(c.level, 'car level', 1), TUNING.maxLevel) };
+    const car: Car = { id: whole(c.id, 'car id', 1), kind: c.kind as CarKind, level: Math.min(whole(c.level, 'car level', 1), TUNING.maxLevel) };
+    const worn = look(c.look);
+    return {
+      ...car,
+      ...(typeof c.name === 'string' && c.name ? { name: c.name.slice(0, NAME_LIMIT) } : {}),
+      ...(has(FIND, c.trinket) && trinketFits(c.trinket as TrinketId, car) ? { trinket: c.trinket as TrinketId } : {}),
+      ...(Object.keys(worn).length ? { look: worn } : {}),
+      ...(c.painted === true ? { painted: true as const } : {}),
+    };
   });
+}
+
+const has = (table: object, key: unknown): key is string => typeof key === 'string' && Object.hasOwn(table, key);
+
+/** Keeps the parts of a look this version knows, and quietly drops the rest. */
+function look(v: unknown): Look {
+  if (!isObject(v)) return {};
+  return {
+    ...(has(PAINT, v.paint) ? { paint: v.paint as PaintId } : {}),
+    ...(ACCENTS.some((a) => a.id === v.accent) ? { accent: v.accent as AccentId } : {}),
+    ...(has(FIND, v.roof) && FIND[v.roof as FindId].kind === 'roof' ? { roof: v.roof as RoofId } : {}),
+    ...(has(FIND, v.trim) && FIND[v.trim as FindId].kind === 'trim' ? { trim: v.trim as TrimId } : {}),
+  };
+}
+
+function route(v: unknown): RouteCard | null {
+  if (!isObject(v) || !has(ROUTE, v.kind) || !SCENERY.some((s) => s.id === v.scenery)) return null;
+  return { kind: v.kind as RouteKind, scenery: v.scenery as SceneryId, encounter: has(ENCOUNTER, v.encounter) ? (v.encounter as EncounterKind) : null };
+}
+
+function trip(v: unknown): Trip | null {
+  if (v === null || v === undefined) return null;
+  const way = isObject(v) ? route(v.route) : null;
+  if (!isObject(v) || !way) throw new SaveError('Bad value for trip');
+  const e = v.encounter;
+  const met: EncounterReport | null = isObject(e) && has(ENCOUNTER, e.kind) ? {
+    kind: e.kind as EncounterKind, danger: number(e.danger, 'danger'), defense: number(e.defense, 'defense'), won: e.won === true,
+    lost: Math.min(number(e.lost, 'loss'), 1), targets: Array.isArray(e.targets) ? e.targets.map((t) => whole(t, 'target', 1)) : [],
+  } : null;
+  return { route: way, elapsed: number(v.elapsed, 'trip'), encounter: met };
+}
+
+function collection(v: unknown): Collection {
+  if (!isObject(v)) return EMPTY_COLLECTION;
+  const counts = isObject(v.found) ? v.found : {};
+  const found = Object.fromEntries(FINDS.filter((f) => counts[f.id] !== undefined)
+    .map((f) => [f.id, Math.min(whole(counts[f.id], f.name, 1), FIND_TUNING.maxRank)])) as Collection['found'];
+  const passengers = Array.isArray(v.passengers) ? v.passengers : [];
+  return {
+    found,
+    passengers: FINDS.filter((f) => f.kind === 'passenger' && found[f.id] && passengers.includes(f.id))
+      .sort((a, b) => passengers.indexOf(a.id) - passengers.indexOf(b.id)).map((f) => f.id as PassengerId),
+    moonlight: v.moonlight === true && Boolean(found.moonlight),
+    stardust: whole(v.stardust ?? 0, 'stardust'),
+    drought: whole(v.drought ?? 0, 'drought'),
+  };
 }
 
 /** Reads any released save version. Throws SaveError if the text isn't a usable save. */
@@ -66,7 +134,11 @@ export function deserialize(text: string): GameState {
   if (new Set(ids).size !== ids.length) throw new SaveError('Two cars share an id.');
   const slots = Math.min(whole(game.slots, 'slots', TUNING.startSlots), TUNING.maxSlots);
   const stats = isObject(game.stats) ? game.stats : {};
-  const fresh = newGame(number(game.lastSeen, 'last seen'));
+  const seed = whole(game.seed ?? 1, 'seed');
+  const stops = whole(game.stops, 'stops');
+  const routes = Array.isArray(game.routes) ? game.routes.map(route).filter((c) => c !== null) : [];
+  const fresh = newGame(number(game.lastSeen, 'last seen'), seed);
+  const trips = isObject(stats.trips) ? stats.trips : {};
   return {
     ...fresh,
     coins: number(game.coins, 'coins'),
@@ -75,8 +147,12 @@ export function deserialize(text: string): GameState {
     // Never drop a car: anything that doesn't fit goes to storage.
     storage: [...storage, ...train.slice(slots)],
     nextId: Math.max(whole(game.nextId, 'next id', 1), ...ids.map((id) => id + 1)),
-    stops: whole(game.stops, 'stops'),
-    tripElapsed: game.tripElapsed === null ? null : number(game.tripElapsed, 'trip'),
+    stops,
+    trip: trip(game.trip),
+    ...(routes.length === 3 ? { routes, seed } : deal(stops, seed)),
+    rerolled: game.rerolled === true,
+    collection: collection(game.collection),
+    trainName: typeof game.trainName === 'string' ? game.trainName.slice(0, NAME_LIMIT) : '',
     pairsFound: SECRET_PAIRS.map((p) => p.id).filter((id) => Array.isArray(game.pairsFound) && game.pairsFound.includes(id)),
     goalReached: game.goalReached === true,
     stats: {
@@ -85,6 +161,10 @@ export function deserialize(text: string): GameState {
       bestRate: number(stats.bestRate ?? 0, 'stats'),
       longestTrain: number(stats.longestTrain ?? 0, 'stats'),
       moves: number(stats.moves ?? 0, 'stats'),
+      trips: { gentle: number(trips.gentle ?? stops, 'stats'), scenic: number(trips.scenic ?? 0, 'stats'), wild: number(trips.wild ?? 0, 'stats') },
+      encountersWon: number(stats.encountersWon ?? 0, 'stats'),
+      encountersLost: number(stats.encountersLost ?? 0, 'stats'),
+      bestCharm: number(stats.bestCharm ?? 0, 'stats'),
     },
   };
 }

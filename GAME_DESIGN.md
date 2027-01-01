@@ -180,7 +180,7 @@ Show full numbers below 10,000, then 12.3K, 4.56M, 7.89B, 1.23T. After trillions
 | Greenhouse | Nature | 1 | 600 | 15 |
 | Bakery | Food | 2 | 4,000 | 45 |
 | Guard Car | Neutral | 3 | 5,000 | 0 |
-| Library | Quiet | 4 | 20,000 | 100 |
+| Library | Quiet | 4 | 20,000 | 135 |
 | Music Car | Lively | 7 | 100,000 | 220 |
 | Workshop | Lively | 11 | 500,000 | 480 |
 | Aquarium | Nature | 16 | 2,500,000 | 1,050 |
@@ -233,7 +233,7 @@ This is the most important interface in the game:
 Encounters are about 20 seconds long and play out along the train without stopping the game. The route card shows the type and danger beforehand, so the decision comes first.
 
 ```text
-danger      = 8 × 1.12^(stops completed) × route danger multiplier
+danger      = 8 × 1.21^(stops completed) × route danger multiplier
 guardPower  = 10 × 1.2^(level − 1)
 ```
 
@@ -243,7 +243,7 @@ A Guard Car gives full power to cars within two slots of it and half power beyon
 | --- | --- | --- | --- |
 | Sky Bandits | The first and last cars | Guards near both ends | +50% cargo |
 | Storm Spirit | The longest run of cars with no guard within two slots; the whole train if there is no such run | Guards spread evenly | This trip's find is at least uncommon |
-| Lantern Moths | The most charming car, or a random one if tied | A guard beside your showpiece | A bonus common or uncommon cosmetic |
+| Lantern Moths | The most charming car, or the one nearest the engine if tied | A guard beside your showpiece | A bonus common or uncommon cosmetic |
 
 **Outcome:** if defense meets danger, you win. Otherwise you lose part of that trip's cargo:
 
@@ -261,7 +261,7 @@ Keep it gentle: bandits are cheeky, storms are grumpy, and nobody is hurt.
 
 ### Odds
 
-Every trip gives one find. Base odds are common 70%, uncommon 22%, rare 7%, legendary 1%.
+Every trip gives one find. The very first is always the Window Boxes, so decorating starts right away. Base odds are common 70%, uncommon 22%, rare 7%, legendary 1%.
 
 ```text
 charmBoost        = 1 + charm / (charm + 100)              (never reaches 2)
@@ -308,7 +308,7 @@ In a simplified test, a full collection took a median of about 75–120 trips, d
 
 Each car has three cosmetic slots: **paint, roof, and trim**. The engine has one skin slot.
 
-- Twelve basic paints are available from the start. The first repaint on each car costs 25% of the car's price and adds +1 charm. Changing it later is free.
+- Twelve basic paints are available from the start. The first repaint on each car costs 25% of the car's price and adds +1 charm. Changing it later is free. Aurora Paint's 15 charm replaces that 1. A painted car keeps a thin line in its type's color.
 - Total charm is the sum across all cars on the train, plus the engine skin.
 - Offer a color picker for main and accent colors, within ranges that always look good together.
 - "Copy look to all" applies one car's style to the whole train.
@@ -332,7 +332,7 @@ Keep records in the save in a simple format so a leaderboard can be added later.
 
 - **Center:** the train and landscape fill the whole window. Interface panels float above them.
 - **Top bar:** coins, coins per second, charm, and trip progress
-- **Bottom tray:** Build, Decorate, Finds, and Records
+- **Bottom tray:** Build, Storage, Decorate, Finds, and Notebook (keys 1–5)
 - **Right panel:** the selected car; hidden when nothing is selected
 - **Route cards:** slide up over the landscape and can be dismissed
 - **Settings:** volume for music and effects, reduced motion, export save, import save, and reset with confirmation

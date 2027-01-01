@@ -1,13 +1,17 @@
 import { Application, Container, Graphics, Matrix, RenderTexture, Sprite, TilingSprite } from 'pixi.js';
 import { CARS, type CarKind } from '../content/cars';
+import type { SceneryId } from '../content/routes';
 import type { Link } from '../core/economy';
+import type { EncounterReport } from '../core/encounter';
 import type { Car } from '../core/game';
 import {
   CAR_WIDTH, CHIMNEY, createCar, createEmptySlot, createEngine, ENGINE_WIDTH, PITCH, type CarView,
 } from './cars';
+import { lightAt, type Light } from './daylight';
 import { LINK } from './palette';
 import { fadeUp, glow, grain, paintAt, steam } from './paint';
 import { createTrack, Scenery } from './scenery';
+import { shield, Visit } from './visitors';
 
 export interface TrainView {
   /** Front to back, including a car being tried out by a drag. */
@@ -17,11 +21,16 @@ export interface TrainView {
   /** The car held by the pointer, which may not be in `cars`. */
   readonly held: Car | null;
   readonly travelling: boolean;
+  /** Where the trip goes, or null on the Slow Line. */
+  readonly place: SceneryId | null;
+  readonly moonlight: boolean;
+  readonly fox: boolean;
 }
 
 interface Node {
   readonly view: CarView;
-  readonly kind: CarKind;
+  /** Changes when the car has to be drawn again. */
+  readonly dress: string;
   readonly phase: number;
   x: number;
   y: number;
@@ -63,13 +72,22 @@ export class Scene {
   private readonly linkLayer = new Container();
   private readonly puffLayer = new Container();
   private readonly heldLayer = new Container();
-  private readonly engine = createEngine();
+  private engine = createEngine();
+  private engineDress = '';
+  private light: Light = lightAt(0);
+  /** How far the view is raised to make room for the route cards, in pixels. */
+  private lift = 0;
+  raised = false;
+  /** Development only: seconds added to the clock in the sky. */
+  clock = 0;
+  private visit: { actors: Visit; shields: { sprite: Sprite; id: number }[] } | null = null;
+  private readonly visitLayer = new Container();
   private readonly track = createTrack(6000);
   private readonly nodes = new Map<number, Node>();
   private readonly emptySlots: Container[] = [];
   private linkViews: { view: Container; a: number; b: number; age: number; key: string }[] = [];
   private puffs: Puff[] = [];
-  private view: TrainView = { cars: [], links: [], slots: 0, held: null, travelling: false };
+  private view: TrainView = { cars: [], links: [], slots: 0, held: null, travelling: false, place: null, moonlight: false, fox: false };
   private readonly frameCallbacks: ((dt: number) => void)[] = [];
   private time = 0;
   private roll = 0;
@@ -99,7 +117,7 @@ export class Scene {
     if (lowQuality) this.app.ticker.maxFPS = 30;
     this.app.canvas.setAttribute('aria-hidden', 'true');
     parent.append(this.app.canvas);
-    this.world.addChild(this.track.view, this.slotLayer, this.puffLayer, this.engine.root, this.carLayer, this.linkLayer, this.heldLayer);
+    this.world.addChild(this.track.view, this.slotLayer, this.puffLayer, this.engine.root, this.carLayer, this.linkLayer, this.visitLayer, this.heldLayer);
     this.app.stage.addChild(this.scenery.back, this.worldHolder, this.scenery.front, this.paper);
     this.app.renderer.on('resize', () => this.layout());
     this.layout();
@@ -133,17 +151,27 @@ export class Scene {
     if (view.held && !wanted.has(view.held.id)) wanted.set(view.held.id, { car: view.held, index: -1 });
     for (const { car, index } of wanted.values()) {
       const node = this.nodes.get(car.id);
-      if (node) {
-        node.leaving = false;
-        continue;
-      }
-      const made = createCar(car.kind, car.id * 1.37);
+      const dress = `${car.kind} ${JSON.stringify(car.look ?? {})} ${car.trinket === 'owl' ? 'owl' : ''}`;
+      if (node) node.leaving = false;
+      if (node?.dress === dress) continue;
+      const made = createCar(car.kind, car.id * 1.37, { ...(car.look ? { look: car.look } : {}), owl: car.trinket === 'owl' });
       this.carLayer.addChild(made.root);
-      this.nodes.set(car.id, {
-        view: made, kind: car.kind, phase: car.id * 1.37, x: slotX(Math.max(index, 0)), y: this.reducedMotion ? 0 : -46, alpha: 0, leaving: false,
-      });
+      // A redecorated car stays exactly where it was.
+      const { x, y, alpha } = node ?? { x: slotX(Math.max(index, 0)), y: this.reducedMotion ? 0 : -46, alpha: 0 };
+      node?.view.root.destroy({ children: true });
+      this.nodes.set(car.id, { view: made, dress, phase: car.id * 1.37, x, y, alpha, leaving: false });
     }
     for (const [id, node] of this.nodes) if (!wanted.has(id)) node.leaving = true;
+
+    const engineDress = `${view.moonlight} ${view.fox}`;
+    if (engineDress !== this.engineDress) {
+      this.engineDress = engineDress;
+      const next = createEngine(view.moonlight, view.fox);
+      this.world.addChildAt(next.root, this.world.getChildIndex(this.engine.root));
+      this.engine.root.destroy({ children: true });
+      this.engine = next;
+    }
+    this.scenery.visit(view.place);
 
     while (this.emptySlots.length < view.slots) {
       const slot = createEmptySlot();
@@ -172,6 +200,34 @@ export class Scene {
     });
     for (const old of this.linkViews) if (!next.some((l) => l.key === old.key)) old.view.destroy({ children: true });
     this.linkViews = next;
+  }
+
+  /** Plays an encounter along the train. The result is already decided. */
+  encounter(report: EncounterReport): void {
+    this.endVisit();
+    const homes = report.targets.map((id) => () => this.nodes.get(id)?.x ?? 0);
+    const actors = new Visit(report.kind, homes, report.won);
+    this.visitLayer.addChild(actors.view);
+    const shields = this.view.cars.filter((c) => c.kind === 'guard').map((c) => ({ sprite: this.visitLayer.addChildAt(shield(), 0), id: c.id }));
+    this.visit = { actors, shields };
+  }
+
+  private endVisit(): void {
+    this.visit?.actors.view.destroy({ children: true });
+    for (const s of this.visit?.shields ?? []) s.sprite.destroy();
+    this.visit = null;
+  }
+
+  private moveVisit(dt: number): void {
+    const { visit } = this;
+    if (!visit) return;
+    for (const { sprite, id } of visit.shields) {
+      const node = this.nodes.get(id);
+      sprite.position.set(node?.x ?? 0, -70);
+      sprite.scale.set(5.2 + Math.sin(this.time * 1.6) * (this.reducedMotion ? 0 : 0.3), 1.5);
+      sprite.alpha = node ? 0.26 : 0;
+    }
+    if (!visit.actors.update(dt, this.reducedMotion)) this.endVisit();
   }
 
   /** A short shower of sparks over a car, or over the link behind it. */
@@ -210,6 +266,10 @@ export class Scene {
 
   private get fitZoom(): number {
     return this.clearWidth / (ENGINE_FRONT - this.tail);
+  }
+
+  get night(): number {
+    return this.light.night;
   }
 
   get zoom(): number {
@@ -265,7 +325,7 @@ export class Scene {
   }
 
   toScreen(worldX: number, worldY: number): { x: number; y: number } {
-    return { x: this.screenX(worldX), y: this.railY + worldY * this.camera.zoom };
+    return { x: this.screenX(worldX), y: this.railY - this.lift + worldY * this.camera.zoom };
   }
 
   /** How many cars are out of view toward the back (left) and the front (right). */
@@ -307,7 +367,7 @@ export class Scene {
     this.railY = Math.round(this.height * 0.57);
     this.scenery.resize(this.width, this.height, this.railY);
     this.paper.visible = !this.lowQuality;
-    this.paper.setSize(this.width, this.height);
+    this.paper.setSize(this.width, this.height + Scenery.SPARE);
     this.setUpReflection();
     this.clampCamera();
     this.camera.x = this.camera.goalX;
@@ -369,13 +429,19 @@ export class Scene {
     c.x += (c.goalX - c.x) * ease;
     c.zoom += (c.goalZoom - c.zoom) * ease;
     this.right += (this.rightGoal - this.right) * ease;
+    this.lift += ((this.raised ? Math.min(Scenery.SPARE, this.height * 0.14) : 0) - this.lift) * ease;
+    this.app.stage.y = -this.lift;
     this.world.scale.set(c.zoom);
     this.world.position.set(this.screenX(0), this.railY);
 
-    this.scenery.update(this.distance, this.time, this.reducedMotion);
+    this.light = lightAt(this.time + this.clock);
+    this.scenery.update(this.distance, this.time, this.reducedMotion, this.light, dt);
+    this.track.view.tint = this.light.land;
+    this.slotLayer.tint = this.light.train;
     this.track.update(this.roll);
     this.moveCars(dt);
     this.moveLinks(dt);
+    this.moveVisit(dt);
     this.movePuffs(dt);
     this.reflect();
   }
@@ -390,7 +456,7 @@ export class Scene {
     const sway = this.reducedMotion ? 0 : 1;
     const ease = this.reducedMotion ? 1 : 1 - Math.exp(-dt * 13);
     const index = new Map(this.view.cars.map((car, i) => [car.id, i]));
-    this.engine.animate(this.time * sway, this.roll);
+    this.engine.animate(this.time * sway, this.roll, this.light);
     this.engine.body.y = Math.sin(this.time * 6) * 0.5 * sway;
 
     for (const [id, node] of this.nodes) {
@@ -399,7 +465,7 @@ export class Scene {
       let goalY = 0;
       if (held) {
         goalX = this.camera.x + (this.pointer.x - (this.width - this.right)) / this.camera.zoom;
-        goalY = Math.min(-14, (this.pointer.y - this.railY) / this.camera.zoom + 58);
+        goalY = Math.min(-14, (this.pointer.y - this.railY + this.lift) / this.camera.zoom + 58);
       } else if (node.leaving) {
         goalY = -60;
       } else {
@@ -417,7 +483,7 @@ export class Scene {
       node.view.root.rotation = held ? Math.max(-0.12, Math.min(0.12, slide * 0.004)) * sway : 0;
       node.view.body.y = Math.sin(this.time * 5.2 + node.phase) * 0.8 * sway;
       node.view.body.rotation = Math.sin(this.time * 1.9 + node.phase) * 0.006 * sway;
-      node.view.animate(this.time * sway, held ? 0 : this.roll);
+      node.view.animate(this.time * sway, held ? 0 : this.roll, this.light);
       if (node.leaving && node.alpha < 0.02) {
         node.view.root.destroy({ children: true });
         this.nodes.delete(id);
@@ -452,6 +518,10 @@ export class Scene {
           this.addPuff(node.x + spot.x, node.y + spot.y, -this.speed * 0.25, -14, 2, 0.16);
         }
       });
+    }
+    if (this.view.moonlight && !this.reducedMotion && Math.floor(this.time * 9) !== Math.floor((this.time - dt) * 9)) {
+      const n = Math.floor(this.time * 9);
+      this.addPuff(-70 + ((n * 37) % 60), -20 - ((n * 53) % 64), -this.speed * 0.8, -8 + ((n * 17) % 14), 2.6, 0.13, true);
     }
     this.puffs = this.puffs.filter((p) => {
       p.age += dt;

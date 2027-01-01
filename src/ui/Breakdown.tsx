@@ -1,19 +1,22 @@
 import { CAR } from '../content/cars';
-import { soloEarnings, trainReport } from '../core/economy';
-import { formatPercent, formatRate } from '../core/format';
-import type { Car, GameState } from '../core/game';
+import { ENCOUNTER_TUNING as E } from '../content/routes';
+import { FIND } from '../content/finds';
+import { soloEarnings } from '../core/economy';
+import { guardPower } from '../core/encounter';
+import { formatNumber, formatPercent, formatRate } from '../core/format';
+import { reportOf, type Car, type GameState } from '../core/game';
 
 /** Why this car earns what it earns, one plain line per reason. */
 export function Breakdown({ game, car }: { game: GameState; car: Car }) {
   const index = game.train.findIndex((c) => c.id === car.id);
-  const report = trainReport(game.train);
+  const report = reportOf(game);
   const own = report.cars[index];
   const spec = CAR[car.kind];
   if (spec.base === 0) {
     return (
       <p className="note">
-        Guards don’t earn coins. They protect cargo in encounters, which arrive in the next version. For now, one can
-        sit between two cars that don’t get along.
+        Gives <b className="num">{formatNumber(guardPower(car.level))}</b> protection to cars up to {car.trinket === 'owl' ? E.owlReach : E.guardReach} slots
+        away, and half as much to the rest. Guards don’t earn coins, but they keep cargo safe on Scenic and Wild routes.
       </p>
     );
   }
@@ -37,6 +40,8 @@ export function Breakdown({ game, car }: { game: GameState; car: Car }) {
             </tr>
           );
         })}
+        {own.farBonus > 0 && <tr className="good"><th>{FIND.chef.name}<small>from cars two slots away</small></th><td>{formatPercent(own.farBonus)}</td></tr>}
+        {own.trinketBonus > 0 && car.trinket && <tr className="good"><th>{FIND[car.trinket].name}</th><td>{formatPercent(own.trinketBonus)}</td></tr>}
         {report.earningTypes > 1 && (
           <tr><th>Variety<small>{report.earningTypes} kinds of car on the train</small></th><td>×{report.variety.toFixed(2)}</td></tr>
         )}

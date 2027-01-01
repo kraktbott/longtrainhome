@@ -1,16 +1,19 @@
 import { useSyncExternalStore } from 'react';
 import { CAR, SECRET_PAIRS, type CarKind, type SecretId } from '../content/cars';
+import { Sound, type Effect } from '../audio/sound';
+import { FIND, type FindId } from '../content/finds';
 import { TUNING } from '../content/tuning';
-import { pairLink, trainReport } from '../core/economy';
-import { formatCost, formatDelta, formatNumber } from '../core/format';
+import { pairLink } from '../core/economy';
+import { aboard } from '../core/finds';
+import { formatCost, formatDelta } from '../core/format';
 import {
-  act, applyAway, findCar, isFull, isUnlocked, newGame, previewPlacements, previewTrain, priceOf, tick,
-  type Action, type Car, type GameEvent, type GameState, type Placement, type Source,
+  act, applyAway, canStartTrip, findCar, isFull, isUnlocked, newGame, previewPlacements, previewTrain, priceOf, reportOf, tick,
+  type Action, type Car, type GameEvent, type GameState, type LookPatch, type Placement, type Source,
 } from '../core/game';
 import { Scene } from '../render/scene';
 import { deserialize, load, REAL_KEY, save, serialize, TEST_KEY } from '../save/save';
 
-export type Panel = 'build' | 'storage' | 'notebook';
+export type Panel = 'build' | 'storage' | 'decorate' | 'finds' | 'notebook';
 
 export interface Toast {
   readonly key: number;
@@ -51,6 +54,13 @@ export interface Ui {
   readonly elsewhere: boolean;
   readonly saveFailed: boolean;
   readonly showingAll: boolean;
+  /** The route cards are open. */
+  readonly routes: boolean;
+  /** The route card being looked at, so its targets can be marked on the train. */
+  readonly scouting: number | null;
+  readonly arrival: Extract<GameEvent, { type: 'arrived' }> | null;
+  /** The find shown in the Finds tab. */
+  readonly find: FindId | null;
   readonly pictures: Partial<Record<CarKind, string>>;
 }
 
@@ -59,11 +69,14 @@ export interface Snapshot {
   readonly ui: Ui;
 }
 
+const SOUND_KEY = 'long-train-home.sound';
 const MOTION_KEY = 'long-train-home.reduced-motion';
 const SAVE_EVERY = 10;
 const DRAG_THRESHOLD = 6;
 /** Pointers this close to the bottom edge are over the "store" area. */
 export const DROP_AREA = 132;
+
+const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 
 export class Session {
   // ?quality=low draws fewer pixels, for slow computers and automated tests.
@@ -72,6 +85,8 @@ export class Session {
   readonly dev = new URLSearchParams(window.location.search).get('dev') === '1';
   /** Development only. */
   speed = 1;
+  volumes = { music: 0.6, effects: 0.6 };
+  private readonly sound: Sound;
   private readonly key = this.dev ? TEST_KEY : REAL_KEY;
   private snapshot: Snapshot;
   private readonly listeners = new Set<() => void>();
@@ -86,13 +101,13 @@ export class Session {
 
   constructor() {
     const loaded = load(window.localStorage, this.key);
-    const game = loaded.status === 'loaded' ? loaded.state : newGame(Date.now());
+    const game = loaded.status === 'loaded' ? loaded.state : newGame(Date.now(), freshSeed());
     this.snapshot = {
       game,
       ui: {
         panel: game.train.length === 0 ? 'build' : null, settings: false, selected: null, hovered: null, drag: null,
         toasts: [], flashes: [], rateChange: null, discovery: null, away: null, elsewhere: false, saveFailed: false,
-        showingAll: false, pictures: {},
+        showingAll: false, pictures: {}, routes: false, scouting: null, arrival: null, find: null,
       },
     };
     if (loaded.status === 'damaged') {
@@ -101,6 +116,18 @@ export class Session {
     const stored = window.localStorage.getItem(MOTION_KEY);
     this.scene.reducedMotion = stored === null ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : stored === '1';
     this.markMotion();
+    try {
+      const [music, effects] = JSON.parse(window.localStorage.getItem(SOUND_KEY) ?? '[0.6, 0.6]') as unknown[];
+      const volume = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : 0.6);
+      this.volumes = { music: volume(music), effects: volume(effects) };
+    } catch {
+      // Unreadable settings fall back to the defaults.
+    }
+    this.sound = new Sound(this.volumes, () => {
+      const cars = { food: 0, quiet: 0, nature: 0, lively: 0, neutral: 0 };
+      for (const c of this.game.train) cars[CAR[c.kind].type] += 1;
+      return { cars, night: this.scene.night, travelling: this.game.trip !== null };
+    });
     this.comeBack();
   }
 
@@ -113,7 +140,15 @@ export class Session {
     await this.scene.start(parent);
     this.scene.onFrame((dt) => this.frame(dt));
     this.showTrain();
-    document.addEventListener('visibilitychange', () => (document.hidden ? this.leave() : this.returnFromHidden()));
+    document.addEventListener('visibilitychange', () => {
+      this.sound.setHidden(document.hidden);
+      if (document.hidden) this.leave();
+      else this.returnFromHidden();
+    });
+    for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, () => this.sound.wake(), { once: true });
+    window.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('.tab, .plain, .close, .find-tile, .round, .trip-ready')) this.play('press');
+    });
     window.addEventListener('pagehide', () => this.leave());
     window.addEventListener('storage', (e) => {
       if (e.key === this.key && !document.hidden) this.setUi({ elsewhere: true, drag: null });
@@ -149,6 +184,7 @@ export class Session {
 
   setUi(patch: Partial<Ui>): void {
     this.snapshot = { ...this.snapshot, ui: { ...this.ui, ...patch } };
+    this.scene.raised = this.ui.routes;
     this.notify();
   }
 
@@ -192,7 +228,7 @@ export class Session {
 
   /** Names each link that has just formed, so a changed number always has a visible reason. */
   private flashNewLinks(before: GameState): void {
-    const list = (state: GameState) => trainReport(state.train).links.flatMap((link, i) => {
+    const list = (state: GameState) => reportOf(state).links.flatMap((link, i) => {
       const a = state.train[i];
       const b = state.train[i + 1];
       return a && b && link.kind !== 'none' ? [{ a: a.id, b: b.id, link, key: `${Math.min(a.id, b.id)}-${Math.max(a.id, b.id)}-${link.kind}` }] : [];
@@ -208,10 +244,12 @@ export class Session {
     for (const event of events) {
       switch (event.type) {
         case 'layout':
+          this.play('place');
           this.rateChanged(event.delta);
           this.flashNewLinks(before);
           break;
         case 'bought': {
+          this.play('buy');
           this.rateChanged(event.delta);
           this.flashNewLinks(before);
           if (event.stored) {
@@ -222,9 +260,11 @@ export class Session {
           break;
         }
         case 'slot':
+          this.play('buy');
           this.scene.reveal(event.slots - 1);
           break;
         case 'upgraded':
+          this.play(event.milestone ? 'milestone' : 'upgrade');
           this.rateChanged(event.delta);
           this.scene.celebrate(event.id, event.milestone ? 'big' : 'small');
           if (event.milestone) {
@@ -233,6 +273,7 @@ export class Session {
           }
           break;
         case 'discovered': {
+          this.play('secret', 0.2);
           this.setUi({ discovery: event.pair });
           const cars = SECRET_PAIRS.find((p) => p.id === event.pair)?.cars;
           const i = this.game.train.findIndex((c, n) => {
@@ -244,16 +285,30 @@ export class Session {
           break;
         }
         case 'departed':
+          this.play('depart');
+          this.setUi({ routes: false, scouting: null, arrival: null });
           break;
-        case 'arrived': {
-          const names = event.unlocked.map((k) => CAR[k].name);
-          this.toast(
-            `Stop ${event.stop}: cargo paid ${formatNumber(event.cargo)}`,
-            names.length ? `The ${names.join(' and ')} is now for sale.` : undefined,
-            names.length ? 9 : 6,
-          );
+        case 'styled':
+          this.play('paint');
+          for (const id of event.ids.slice(0, 1)) this.scene.celebrate(id, 'small');
           break;
-        }
+        case 'collected':
+          this.play(FIND[event.find.id].rarity);
+          this.toast(`${FIND[event.find.id].name} is yours`, FIND[event.find.id].effect);
+          break;
+        case 'rerolled':
+        case 'renamed':
+          break;
+        case 'encounter':
+          this.scene.encounter(event.report);
+          this.play('visitor');
+          this.play(event.report.won ? 'won' : 'lost', 12);
+          break;
+        case 'arrived':
+          this.setUi({ arrival: event });
+          this.play('arrive');
+          this.play(FIND[event.find.id].rarity, 0.8);
+          break;
         case 'goal':
           this.toast('You reached the end of the Meadow Line', 'The next region isn’t built yet. Keep rolling as long as you like.', 10);
           break;
@@ -352,13 +407,13 @@ export class Session {
   replaceGame(game: GameState): void {
     this.setGame(game);
     this.scene.panelOpen = false;
-    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null });
+    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null, routes: false, scouting: null, arrival: null });
     this.showTrain();
     this.save();
   }
 
   reset(): void {
-    this.replaceGame(newGame(Date.now()));
+    this.replaceGame(newGame(Date.now(), freshSeed()));
     this.setUi({ settings: false, panel: 'build' });
   }
 
@@ -371,6 +426,17 @@ export class Session {
     window.localStorage.setItem(MOTION_KEY, on ? '1' : '0');
     this.markMotion();
     this.notify();
+  }
+
+  setVolumes(volumes: { music: number; effects: number }): void {
+    this.volumes = volumes;
+    this.sound.setVolumes(volumes);
+    window.localStorage.setItem(SOUND_KEY, JSON.stringify([volumes.music, volumes.effects]));
+    this.notify();
+  }
+
+  play(name: Effect, after = 0): void {
+    this.sound.play(name, after);
   }
 
   // ---------- Dragging ----------
@@ -386,8 +452,9 @@ export class Session {
   private showTrain(): void {
     const cars = this.shownTrain();
     this.scene.show({
-      cars, links: trainReport(cars).links, slots: this.game.slots,
-      held: this.ui.drag?.car ?? null, travelling: this.game.tripElapsed !== null,
+      cars, links: reportOf(this.game, cars).links, slots: this.game.slots,
+      held: this.ui.drag?.car ?? null, travelling: this.game.trip !== null,
+      place: this.game.trip?.route.scenery ?? null, moonlight: this.game.collection.moonlight, fox: aboard(this.game).includes('fox'),
     });
   }
 
@@ -466,7 +533,7 @@ export class Session {
   // ---------- Shortcuts used by buttons and keys ----------
 
   select(id: number | null): void {
-    this.scene.panelOpen = id !== null && findCar(this.game, id) !== null;
+    this.scene.panelOpen = this.ui.panel !== 'decorate' && id !== null && findCar(this.game, id) !== null;
     this.setUi({ selected: id, hovered: null });
     const index = this.game.train.findIndex((c) => c.id === id);
     if (index >= 0) this.scene.reveal(index);
@@ -497,7 +564,26 @@ export class Session {
   }
 
   togglePanel(panel: Panel): void {
-    this.setUi({ panel: this.ui.panel === panel ? null : panel });
+    this.openPanel(this.ui.panel === panel ? null : panel);
+  }
+
+  openPanel(panel: Panel | null): void {
+    this.setUi({ panel, routes: false, scouting: null });
+    // Decorating replaces the car panel, and starts with a car to dress.
+    const { selected } = this.ui;
+    this.select(panel === 'decorate' && selected === null ? (this.game.train[0]?.id ?? null) : selected);
+  }
+
+  /** Space, or the button at the top. */
+  toggleRoutes(): void {
+    if (!canStartTrip(this.game)) return;
+    const routes = !this.ui.routes;
+    if (routes) this.select(null);
+    this.setUi({ routes, scouting: null, arrival: null });
+  }
+
+  wear(id: number, look: LookPatch): void {
+    this.dispatch({ type: 'decorate', id, look });
   }
 
   toggleAll(): void {
@@ -516,8 +602,8 @@ export class Session {
   }
 
   describeCar(car: Car, index: number): string {
-    const earns = trainReport(this.game.train).cars[index]?.earnings ?? 0;
-    return `${CAR[car.kind].name}, level ${car.level}, car ${index + 1}, ${formatDelta(earns).replace('+', 'earns ')}`;
+    const earns = reportOf(this.game).cars[index]?.earnings ?? 0;
+    return `${car.name ? `${car.name}, ` : ''}${CAR[car.kind].name}, level ${car.level}, car ${index + 1}, ${formatDelta(earns).replace('+', 'earns ')}`;
   }
 }
 
