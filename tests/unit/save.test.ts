@@ -56,6 +56,13 @@ describe('milestone 2 saves', () => {
     expect(s.routes.map((r) => r.kind)).toEqual(['gentle', 'scenic', 'wild']);
     expect(s.stats.trips.gentle).toBe(9);
   });
+  test('the milestone 2 release save loads whole', () => {
+    const text = readFileSync('tests/saves/v2-milestone2.json', 'utf8');
+    const s = deserialize(text);
+    expect(JSON.parse(serialize(s))).toEqual(JSON.parse(text));
+    expect(s.train).toHaveLength(9);
+    expect(s.trainName).toBe('The Long Way');
+  });
 });
 
 describe('damaged saves', () => {

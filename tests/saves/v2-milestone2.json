@@ -1,0 +1,186 @@
+{
+ "version": 2,
+ "game": {
+  "coins": 317975883.47083306,
+  "slots": 9,
+  "train": [
+   {
+    "id": 2,
+    "kind": "sleeper",
+    "level": 115,
+    "look": {
+     "paint": "aurora",
+     "trim": "boxes",
+     "roof": "snowglobe"
+    },
+    "painted": true
+   },
+   {
+    "id": 6,
+    "kind": "library",
+    "level": 84,
+    "look": {
+     "paint": "aurora",
+     "trim": "boxes",
+     "roof": "snowglobe"
+    },
+    "painted": true,
+    "trinket": "slippers"
+   },
+   {
+    "id": 3,
+    "kind": "greenhouse",
+    "level": 93,
+    "look": {
+     "paint": "aurora",
+     "trim": "boxes",
+     "roof": "snowglobe"
+    },
+    "painted": true
+   },
+   {
+    "id": 9,
+    "kind": "aquarium",
+    "level": 37,
+    "look": {
+     "paint": "aurora",
+     "roof": "snowglobe",
+     "trim": "boxes"
+    },
+    "painted": true,
+    "trinket": "fern"
+   },
+   {
+    "id": 1,
+    "kind": "tea",
+    "level": 115,
+    "look": {
+     "paint": "aurora",
+     "trim": "boxes",
+     "roof": "snowglobe"
+    },
+    "painted": true
+   },
+   {
+    "id": 4,
+    "kind": "bakery",
+    "level": 86,
+    "look": {
+     "paint": "aurora",
+     "trim": "boxes",
+     "roof": "snowglobe"
+    },
+    "painted": true,
+    "trinket": "teapot"
+   },
+   {
+    "id": 8,
+    "kind": "workshop",
+    "level": 46,
+    "look": {
+     "paint": "aurora",
+     "roof": "snowglobe",
+     "trim": "boxes"
+    },
+    "painted": true
+   },
+   {
+    "id": 7,
+    "kind": "music",
+    "level": 59,
+    "look": {
+     "paint": "aurora",
+     "roof": "snowglobe",
+     "trim": "boxes"
+    },
+    "painted": true,
+    "trinket": "whistle"
+   },
+   {
+    "id": 10,
+    "kind": "observatory",
+    "level": 21,
+    "look": {
+     "paint": "aurora",
+     "roof": "snowglobe",
+     "trim": "boxes"
+    },
+    "painted": true
+   }
+  ],
+  "storage": [
+   {
+    "id": 5,
+    "kind": "guard",
+    "level": 32
+   }
+  ],
+  "nextId": 11,
+  "stops": 30,
+  "trip": null,
+  "routes": [
+   {
+    "kind": "gentle",
+    "scenery": "poppies",
+    "encounter": null
+   },
+   {
+    "kind": "scenic",
+    "scenery": "orchard",
+    "encounter": "bandits"
+   },
+   {
+    "kind": "wild",
+    "scenery": "windmills",
+    "encounter": "bandits"
+   }
+  ],
+  "rerolled": false,
+  "collection": {
+   "found": {
+    "boxes": 1,
+    "conductor": 1,
+    "slippers": 5,
+    "teapot": 3,
+    "snowglobe": 1,
+    "whistle": 3,
+    "owl": 1,
+    "fox": 1,
+    "aurora": 1,
+    "fern": 2,
+    "chef": 1,
+    "moonlight": 1
+   },
+   "passengers": [
+    "chef"
+   ],
+   "moonlight": true,
+   "stardust": 8,
+   "drought": 0
+  },
+  "trainName": "The Long Way",
+  "seed": 1177017081,
+  "pairsFound": [
+   "nook",
+   "fishes",
+   "starlight"
+  ],
+  "goalReached": true,
+  "stats": {
+   "activeSeconds": 5340,
+   "coinsEarned": 22103901267.439915,
+   "bestRate": 950509.56,
+   "longestTrain": 9,
+   "moves": 27,
+   "trips": {
+    "gentle": 3,
+    "scenic": 27,
+    "wild": 0
+   },
+   "encountersWon": 0,
+   "encountersLost": 27,
+   "bestCharm": 238
+  },
+  "lastSeen": 1798800000000
+ }
+}

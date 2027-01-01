@@ -55,9 +55,10 @@ function onKey(event: KeyboardEvent): void {
     case 'a':
     case 'A': session.toggleAll(); break;
     case ' ':
-      // Space still presses a focused button.
-      if (target.closest('button, input, label')) return;
+      // Space presses a button reached by keyboard. One left focused by a click must not be pressed (or bought) again.
+      if (target.closest('input, label') || target.matches('button:focus-visible')) return;
       event.preventDefault();
+      if (target instanceof HTMLButtonElement) target.blur();
       session.toggleRoutes();
       break;
   }

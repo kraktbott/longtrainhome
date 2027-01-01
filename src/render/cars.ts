@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { CAR, type CarKind } from '../content/cars';
 import { ACCENTS, PAINT } from '../content/looks';
+import type { PassengerId } from '../content/finds';
 import type { Look } from '../core/finds';
 import type { Light } from './daylight';
 import { brushFill, glow, mix, steam } from './paint';
@@ -482,7 +483,7 @@ export function createCar(kind: CarKind, phase = 0, dress: Dress = {}): CarView 
 export const ENGINE_WIDTH = 176;
 
 /** A smooth nose, facing right. Its center is the world origin. Pearl, or moonlight once it is found. */
-export function createEngine(moonlight = false, fox = false): CarView {
+export function createEngine(moonlight = false, riders: readonly PassengerId[] = []): CarView {
   const root = new Container();
   const spill = grounding(root, ENGINE_WIDTH);
   const spin = wheels(root, [-62, -42, 28, 48]);
@@ -503,8 +504,22 @@ export function createEngine(moonlight = false, fox = false): CarView {
   if (moonlight) {
     for (const [x, y, size] of [[-58, -84, 1.3], [-30, -46, 1.5], [-4, -42, 1], [18, -44, 1.6], [48, -41, 1.1], [-66, -44, 1]] as const) g.star(x, y, 4, size * 2.4, size * 0.7).fill({ color: 0xffffff, alpha: 0.9 });
   }
-  const people = [passenger(body, -52, -66, 0), passenger(body, -12, -66, 2)];
-  if (fox) {
+  const people = riders.some((id) => id !== 'fox') ? [passenger(body, -4, -66, 2)] : [passenger(body, -52, -66, 0), passenger(body, -12, -66, 2)];
+  // Passengers ride up front, where they can be seen.
+  const inside = riders.filter((id) => id !== 'fox');
+  inside.forEach((id, i) => {
+    const r = shape(body);
+    const x = -64 + i * 20;
+    const skin = { conductor: 0xe9b995, chef: 0xc98f6b, drummer: 0xf0c9a6 }[id];
+    r.moveTo(-7, 11).quadraticCurveTo(-7, 3, 0, 3).quadraticCurveTo(7, 3, 7, 11).closePath().fill({ conductor: 0x4b5580, chef: 0xfaf7f2, drummer: 0x8a72bd }[id]);
+    r.circle(0, -1, 4.2).fill(skin);
+    if (id === 'conductor') r.roundRect(-4.8, -6.5, 9.6, 3.6, 1.4).fill(0x35406c).rect(-5.5, -3.6, 11, 1.1).fill(T.amber);
+    if (id === 'chef') r.circle(-2.6, -7, 2.8).fill(0xffffff).circle(2.6, -7, 2.8).fill(0xffffff).circle(0, -8.4, 3).fill(0xffffff).rect(-3.6, -6.5, 7.2, 3).fill(0xffffff);
+    if (id === 'drummer') r.moveTo(5, 6).lineTo(10, 1).moveTo(-5, 6).lineTo(-9, 1).stroke({ width: 1.3, color: 0xf4d6a4, cap: 'round' });
+    r.position.set(x, -64);
+    people.push((t) => { r.y = -64 + (id === 'drummer' ? Math.abs(Math.sin(t * 2.2)) * -1.4 : Math.sin(t * 0.7 + i * 2) * 0.5); });
+  });
+  if (riders.includes('fox')) {
     const f = shape(body);
     f.ellipse(-44, -95, 15, 7).fill(blend(0xf0ac78, 0xcf7d4b));
     f.circle(-33, -95, 6).fill(0xe79a63).poly([-36, -99, -35, -105, -31.500, -100]).fill(0xcf7d4b).poly([-31, -100, -28.500, -105, -28, -98]).fill(0xcf7d4b);

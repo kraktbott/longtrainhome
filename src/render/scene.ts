@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Matrix, RenderTexture, Sprite, TilingSprite } from 'pixi.js';
 import { CARS, type CarKind } from '../content/cars';
+import type { PassengerId } from '../content/finds';
 import type { SceneryId } from '../content/routes';
 import type { Link } from '../core/economy';
 import type { EncounterReport } from '../core/encounter';
@@ -24,7 +25,8 @@ export interface TrainView {
   /** Where the trip goes, or null on the Slow Line. */
   readonly place: SceneryId | null;
   readonly moonlight: boolean;
-  readonly fox: boolean;
+  /** Passengers aboard, who ride in the engine. */
+  readonly riders: readonly PassengerId[];
 }
 
 interface Node {
@@ -87,7 +89,7 @@ export class Scene {
   private readonly emptySlots: Container[] = [];
   private linkViews: { view: Container; a: number; b: number; age: number; key: string }[] = [];
   private puffs: Puff[] = [];
-  private view: TrainView = { cars: [], links: [], slots: 0, held: null, travelling: false, place: null, moonlight: false, fox: false };
+  private view: TrainView = { cars: [], links: [], slots: 0, held: null, travelling: false, place: null, moonlight: false, riders: [] };
   private readonly frameCallbacks: ((dt: number) => void)[] = [];
   private time = 0;
   private roll = 0;
@@ -163,10 +165,10 @@ export class Scene {
     }
     for (const [id, node] of this.nodes) if (!wanted.has(id)) node.leaving = true;
 
-    const engineDress = `${view.moonlight} ${view.fox}`;
+    const engineDress = `${view.moonlight} ${view.riders.join()}`;
     if (engineDress !== this.engineDress) {
       this.engineDress = engineDress;
-      const next = createEngine(view.moonlight, view.fox);
+      const next = createEngine(view.moonlight, view.riders);
       this.world.addChildAt(next.root, this.world.getChildIndex(this.engine.root));
       this.engine.root.destroy({ children: true });
       this.engine = next;

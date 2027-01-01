@@ -88,3 +88,14 @@ test('a train from the first release keeps everything', async ({ page }) => {
   await expect(cars(page)).toHaveCount(before);
   await expect.poll(async () => (await readSave(page, TEST_SAVE)).version).toBe(2);
 });
+
+test('Space opens the routes even right after a purchase, without buying again', async ({ page }) => {
+  await open(page, true);
+  await tool(page, 'Five cars');
+  await page.getByRole('button', { name: /^Buy Tea Car/ }).click();
+  await expect(cars(page)).toHaveCount(6);
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('routes')).toBeVisible();
+  await expect(cars(page)).toHaveCount(6);
+  expect((await readSave(page, TEST_SAVE)).game.train).toHaveLength(6);
+});

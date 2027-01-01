@@ -454,7 +454,7 @@ export class Session {
     this.scene.show({
       cars, links: reportOf(this.game, cars).links, slots: this.game.slots,
       held: this.ui.drag?.car ?? null, travelling: this.game.trip !== null,
-      place: this.game.trip?.route.scenery ?? null, moonlight: this.game.collection.moonlight, fox: aboard(this.game).includes('fox'),
+      place: this.game.trip?.route.scenery ?? null, moonlight: this.game.collection.moonlight, riders: aboard(this.game),
     });
   }
 

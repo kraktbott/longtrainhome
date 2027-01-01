@@ -30,7 +30,7 @@ export const PRESETS: Record<string, () => GameState> = {
     ];
     return {
       ...game, train: game.train.map((c, i) => ({ ...c, look: looks[i] ?? {}, painted: true, ...(c.kind === 'guard' ? { trinket: 'owl' as const } : {}) })),
-      collection: { ...game.collection, moonlight: true, found: Object.fromEntries(FINDS.map((f) => [f.id, 1])), seated: ['fox', 'conductor'] },
+      collection: { ...game.collection, moonlight: true, found: Object.fromEntries(FINDS.map((f) => [f.id, 1])), passengers: ['fox', 'conductor'] },
     };
   },
 };
