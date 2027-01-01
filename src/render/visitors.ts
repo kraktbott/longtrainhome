@@ -87,9 +87,10 @@ function moth(home: () => number, n: number): Visitor {
     .moveTo(0, 0).quadraticCurveTo(side * 4, -11, side * 12, -8).quadraticCurveTo(side * 12, 0, 0, 2).fill({ color: n % 3 ? 0xfff6e4 : 0xe5d7ff })
     .moveTo(0, 1).quadraticCurveTo(side * 9, 2, side * 7, 8).quadraticCurveTo(side * 2, 8, 0, 3).fill({ color: 0xffe3b8 }));
   const wings = [wing(1), wing(-1)];
-  const r = seeded(40 + n * 13);
-  const wide = 30 + r() * 62;
-  const high = 12 + r() * 34;
+  const r = seeded(40_017 + n * 91_193);
+  r();
+  const wide = 26 + r() * 70;
+  const high = 12 + r() * 40;
   const pace = 0.5 + r() * 0.6;
   const start = r() * 6;
   return {
@@ -117,7 +118,7 @@ export class Visit {
         this.visitors = [0xf09c86, 0x8fa3e0, 0xf2c377, 0x9fcdb4].map((color, i) => balloon(color, at(i), won, Math.floor(i / 2)));
         break;
       case 'storm':
-        this.visitors = Array.from({ length: Math.min(4, Math.max(1, Math.ceil(homes.length / 2))) }, (_, i, ) => storm(at(Math.floor((i + 0.5) * homes.length / Math.min(4, Math.max(1, Math.ceil(homes.length / 2))))), i));
+        this.visitors = Array.from({ length: Math.min(4, Math.max(1, Math.ceil(homes.length / 2))) }, (_, i) => storm(at(Math.floor((i + 0.5) * homes.length / Math.min(4, Math.max(1, Math.ceil(homes.length / 2))))), i));
         break;
       case 'moths':
         this.visitors = Array.from({ length: 16 }, (_, i) => moth(at(0), i));

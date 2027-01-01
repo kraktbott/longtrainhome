@@ -19,7 +19,7 @@ await page.waitForSelector('.card img[src]');
 await page.getByRole('button', { name: '120× speed' }).click();
 
 const read = () => page.evaluate(() => {
-  const save = JSON.parse(localStorage.getItem('long-train-home.test-save') ?? 'null') as { game: { stops: number; coins: number; goalReached: boolean; train: unknown[]; pairsFound: string[]; stats: { activeSeconds: number; bestRate: number } } } | null;
+  const save = JSON.parse(localStorage.getItem('long-train-home.test-save') ?? 'null') as { game: { stops: number; coins: number; goalReached: boolean; train: unknown[]; pairsFound: string[]; collection: { found: Record<string, number> }; stats: { activeSeconds: number; bestRate: number; encountersWon: number; encountersLost: number; trips: Record<string, number> } } } | null;
   return save?.game ?? null;
 });
 const started = Date.now();
@@ -42,13 +42,19 @@ while (Date.now() - started < 100_000) {
       target?.click();
       return Boolean(target);
     };
-    click('[data-testid=set-off]');
+    // The dearest route the guards can handle, or the gentle one.
+    if (document.querySelector('[data-testid=routes]')) {
+      const cards = [...document.querySelectorAll<HTMLElement>('[data-testid=route]')];
+      const safe = cards.filter((c) => c.querySelector('.forecast.safe'));
+      (safe[n % Math.max(1, safe.length)] ?? cards[0])?.querySelector<HTMLButtonElement>('[data-testid=set-off]')?.click();
+    } else click('[data-testid=choose-route]');
     if (!document.querySelector('[data-testid=build]')) document.querySelector<HTMLButtonElement>('.tab')?.click();
     if (n % 3 === 0) click('.slot-card .buy');
     const slots = document.querySelector('.slot-card .own')?.textContent?.match(/(\d+) of (\d+)/);
     const cars = document.querySelectorAll<HTMLButtonElement>('[data-testid=car]');
     const fresh = [...document.querySelectorAll<HTMLButtonElement>('.card.new:not([data-kind=guard]) .buy')].some((b) => !b.disabled);
-    const full = !slots || slots[1] === slots[2];
+    if (!slots) return 'wait';
+    const full = slots[1] === slots[2];
     if (fresh && full) {
       // Make room for something new by storing the oldest repeat, as a player would.
       const order = ['tea', 'sleeper', 'greenhouse', 'bakery', 'library', 'music', 'workshop'];
@@ -57,6 +63,7 @@ while (Date.now() - started < 100_000) {
       [...cars].find((c) => c.dataset.kind === spare && c.getAttribute('aria-pressed') !== 'true')?.click();
       return 'store';
     }
+    if (!full && cars.length >= 6 && !document.querySelector('[data-testid=car][data-kind=guard]') && click('.card[data-kind=guard] .buy')) return 'guard';
     if (!full && !click('.card.new:not([data-kind=guard]) .buy')) click('.card:not([data-kind=guard]) .buy');
     const car = cars[n % Math.max(1, cars.length)];
     if (car && car.getAttribute('aria-pressed') !== 'true') car.click();
@@ -82,7 +89,7 @@ while (Date.now() - started < 100_000) {
   saving = (game?.stops ?? 0) >= 30;
 }
 const end = await read();
-console.log(end?.goalReached ? 'Reached the end of the region.' : 'Did NOT reach the end.', `Secret pairs: ${end?.pairsFound.join(', ')}. Problems: ${problems.length ? problems.join(' | ') : 'none'}`);
+console.log(end?.goalReached ? 'Reached the end of the region.' : 'Did NOT reach the end.', `Secret pairs: ${end?.pairsFound.join(', ')}. Trips: ${JSON.stringify(end?.stats.trips)}. Encounters won ${end?.stats.encountersWon}, lost ${end?.stats.encountersLost}. Finds: ${Object.keys(end?.collection.found ?? {}).length}. Problems: ${problems.length ? problems.join(' | ') : 'none'}`);
 await page.screenshot({ path: '.shots/playthrough-end.png' });
 await browser.close();
 await server.close();

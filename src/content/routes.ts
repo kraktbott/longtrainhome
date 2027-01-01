@@ -20,16 +20,18 @@ export const ROUTES: readonly RouteSpec[] = [
 
 export const ROUTE: Readonly<Record<RouteKind, RouteSpec>> = Object.fromEntries(ROUTES.map((r) => [r.kind, r])) as Record<RouteKind, RouteSpec>;
 
-export const SCENERY: readonly { readonly id: SceneryId; readonly name: string }[] = [
-  { id: 'poppies', name: 'Poppy Fields' },
-  { id: 'birches', name: 'Silver Birches' },
-  { id: 'windmills', name: 'Windmill Hills' },
-  { id: 'orchard', name: 'Orchard Mile' },
+export const SCENERY: readonly { readonly id: SceneryId; readonly name: string; readonly line: string }[] = [
+  { id: 'poppies', name: 'Poppy Fields', line: 'Red and gold, right up to the rails.' },
+  { id: 'birches', name: 'Silver Birches', line: 'Pale trunks and quiet light.' },
+  { id: 'windmills', name: 'Windmill Hills', line: 'Slow sails turning on every slope.' },
+  { id: 'orchard', name: 'Orchard Mile', line: 'Row after row of ripe fruit.' },
 ];
 
 export interface EncounterSpec {
   readonly kind: EncounterKind;
   readonly name: string;
+  /** What they do, for a sentence that starts with their name. */
+  readonly plan: string;
   /** Who they go for. */
   readonly targets: string;
   readonly reward: string;
@@ -39,15 +41,15 @@ export interface EncounterSpec {
 
 export const ENCOUNTERS: readonly EncounterSpec[] = [
   {
-    kind: 'bandits', name: 'Sky Bandits', targets: 'the first and last cars', reward: '+50% cargo',
+    kind: 'bandits', name: 'Sky Bandits', plan: 'go for', targets: 'the first and last cars', reward: '+50% cargo',
     won: 'The bandits left politely, and left a tip.', lost: 'The bandits helped themselves to some cargo.',
   },
   {
-    kind: 'storm', name: 'Storm Spirit', targets: 'the longest stretch without a guard', reward: 'an uncommon find or better',
+    kind: 'storm', name: 'Storm Spirit', plan: 'looks for', targets: 'the longest stretch without a guard', reward: 'an uncommon find or better',
     won: 'The storm sighed, and dropped something shiny.', lost: 'The storm sulked and rained on some cargo.',
   },
   {
-    kind: 'moths', name: 'Lantern Moths', targets: 'your most charming car', reward: 'a bonus decoration',
+    kind: 'moths', name: 'Lantern Moths', plan: 'gather at', targets: 'your most charming car', reward: 'a bonus decoration',
     won: 'The moths admired the view and left a gift.', lost: 'The moths nibbled some of the cargo.',
   },
 ];

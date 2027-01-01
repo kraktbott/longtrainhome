@@ -75,6 +75,9 @@ export class Scene {
   private engine = createEngine();
   private engineDress = '';
   private light: Light = lightAt(0);
+  /** How far the view is raised to make room for the route cards, in pixels. */
+  private lift = 0;
+  raised = false;
   /** Development only: seconds added to the clock in the sky. */
   clock = 0;
   private visit: { actors: Visit; shields: { sprite: Sprite; id: number }[] } | null = null;
@@ -265,6 +268,10 @@ export class Scene {
     return this.clearWidth / (ENGINE_FRONT - this.tail);
   }
 
+  get night(): number {
+    return this.light.night;
+  }
+
   get zoom(): number {
     return this.camera.zoom;
   }
@@ -318,7 +325,7 @@ export class Scene {
   }
 
   toScreen(worldX: number, worldY: number): { x: number; y: number } {
-    return { x: this.screenX(worldX), y: this.railY + worldY * this.camera.zoom };
+    return { x: this.screenX(worldX), y: this.railY - this.lift + worldY * this.camera.zoom };
   }
 
   /** How many cars are out of view toward the back (left) and the front (right). */
@@ -360,7 +367,7 @@ export class Scene {
     this.railY = Math.round(this.height * 0.57);
     this.scenery.resize(this.width, this.height, this.railY);
     this.paper.visible = !this.lowQuality;
-    this.paper.setSize(this.width, this.height);
+    this.paper.setSize(this.width, this.height + Scenery.SPARE);
     this.setUpReflection();
     this.clampCamera();
     this.camera.x = this.camera.goalX;
@@ -422,6 +429,8 @@ export class Scene {
     c.x += (c.goalX - c.x) * ease;
     c.zoom += (c.goalZoom - c.zoom) * ease;
     this.right += (this.rightGoal - this.right) * ease;
+    this.lift += ((this.raised ? Math.min(Scenery.SPARE, this.height * 0.14) : 0) - this.lift) * ease;
+    this.app.stage.y = -this.lift;
     this.world.scale.set(c.zoom);
     this.world.position.set(this.screenX(0), this.railY);
 
@@ -456,7 +465,7 @@ export class Scene {
       let goalY = 0;
       if (held) {
         goalX = this.camera.x + (this.pointer.x - (this.width - this.right)) / this.camera.zoom;
-        goalY = Math.min(-14, (this.pointer.y - this.railY) / this.camera.zoom + 58);
+        goalY = Math.min(-14, (this.pointer.y - this.railY + this.lift) / this.camera.zoom + 58);
       } else if (node.leaving) {
         goalY = -60;
       } else {

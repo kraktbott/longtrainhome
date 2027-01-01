@@ -268,9 +268,28 @@ function paintStars(): Texture {
   }, 1.5);
 }
 
-/** What makes each place its own. All stand on the near hill, except the poppies, which fill the meadow. */
-function paintPlace(id: SceneryId): Texture {
-  return picture(TILE, 130, (c) => {
+/** Poppies, drawn small for the meadow and large for the bank. */
+function paintPoppies(size: number, tall: number, count: number): Texture {
+  return picture(TILE, tall, (c) => {
+    const r = seeded(700 + count);
+    for (let i = 0; i < count; i += 1) {
+      const y = 5 + r() * (tall - 10);
+      const wide = size * (1.5 + (y / tall) * 1.3) * (0.8 + r() * 0.4);
+      const color = r() > 0.25 ? 0xea7f6c : 0xf9b596;
+      const stem = size * 5;
+      wrapped(r() * TILE, 12, (x) => {
+        if (size > 1) dab(c, x, y + stem / 2, 0.9, stem / 2, 0x4c7c62, 0.7);
+        dab(c, x, y, wide * 1.35, wide, color, 0.95);
+        dab(c, x, y + wide * 0.2, wide * 0.4, wide * 0.35, 0x54385a, 0.7);
+      });
+    }
+  }, size > 1 ? 2 : 1.5);
+}
+
+function paintPlace(id: Exclude<SceneryId, 'poppies'>): Texture {
+  return picture(TILE, 200, (c) => {
+    // Feet stand 28 units above the rails, on the slope behind the train.
+    c.translate(0, 28);
     const r = seeded(700 + id.length * 31);
     const each = (count: number, reach: number, paint: (x: number, own: number) => void): void => {
       for (let i = 0; i < count; i += 1) {
@@ -280,14 +299,6 @@ function paintPlace(id: SceneryId): Texture {
       }
     };
     switch (id) {
-      case 'poppies':
-        each(520, 10, (x, own) => {
-          const q = seeded(own);
-          const y = 92 + q() * 34;
-          const size = 1.6 + (y - 92) / 15;
-          dab(c, x, y, size * 1.3, size, q() > 0.25 ? 0xe98573 : 0xf7b59a, 0.9);
-        });
-        break;
       case 'birches':
         each(44, 40, (x, own) => {
           const q = seeded(own);
@@ -340,7 +351,7 @@ function paintPlace(id: SceneryId): Texture {
 }
 
 /** Where the windmills stand, and how large. */
-const MILLS = [[210, 1], [520, 0.72], [960, 1.15], [1290, 0.8], [1660, 0.95]] as const;
+const MILLS = [[210, 1.35], [520, 1.05], [960, 1.5], [1290, 1.1], [1660, 1.3]] as const;
 
 const paintBlades = (): Texture => picture(80, 80, (c) => {
   c.translate(40, 40);
@@ -384,6 +395,9 @@ interface Bird {
 const SHORE = 44;
 
 export class Scenery {
+  /** Water painted below the window's edge, for when the view is raised. */
+  static readonly SPARE = 150;
+
   readonly back = new Container();
   /** Drawn over the train, from the waterline down. */
   readonly front = new Container();
@@ -397,11 +411,15 @@ export class Scenery {
   private readonly drifters: Drifter[] = [];
   private readonly reeds: { view: Sprite; x: number; y: number; phase: number }[] = [];
   private readonly birds: Bird[] = [];
+  private readonly land = new Container();
   private readonly flock = new Container();
   private readonly stars = new Sprite(paintStars());
   private readonly moon = new Sprite(disc());
+  /** A place can stand on the near hill, in the meadow, and along the bank. */
   private readonly placeLayer = new Container();
-  private readonly places = new Map<SceneryId, { view: Container; layer: Layer }>();
+  private readonly fieldLayer = new Container();
+  private readonly bankLayer = new Container();
+  private readonly places = new Map<SceneryId, readonly Container[]>();
   private readonly blades: { view: Sprite; x: number; size: number }[] = [];
   private readonly fireflies: { view: Sprite; x: number; y: number; phase: number }[] = [];
   private place: SceneryId | null = null;
@@ -418,7 +436,8 @@ export class Scenery {
     this.shine.anchor.set(0.5, 0);
     this.moon.anchor.set(0.5);
     this.moon.tint = 0xf4f1ff;
-    this.back.addChild(this.stars, this.halo, this.moon, this.sun);
+    // The lights in the sky keep their own brightness, so they sit apart from the tinted land.
+    this.back.addChild(this.stars, this.halo, this.moon, this.sun, this.land);
 
     const r = seeded(77);
     const clouds = [3, 19, 58].map(paintCloud);
@@ -437,7 +456,7 @@ export class Scenery {
       tall: 218, crest: wave([[2, 20, 2], [5, 8, 0.4], [11, 2, 0]]), color: second, foot: haze, seed: 23, strokes: 520, detail: 1,
     }, 128);
     for (let i = 0; i < 3; i += 1) this.addBird(i);
-    this.back.addChild(this.flock);
+    this.land.addChild(this.flock);
     if (!simple) this.fog(-120, 90, 0.4, [3, 6]);
     this.hill(0.11, 20, {
       tall: 176, crest: wave([[2, 11, 1], [3, 7, 0], [9, 2, 1]]), color: third, foot: mix(third, haze, 0.75), seed: 37, strokes: 460,
@@ -448,14 +467,16 @@ export class Scenery {
       tall: 172, crest: wave([[2, 6, 0.5], [3, 4, 2]]), color: fourth, foot: C.meadowTop, seed: 53, strokes: 420,
       trees: { groups: 6, size: 1.2, color: C.nearTrees, spread: 34 },
     }, 32);
-    this.back.addChild(this.placeLayer);
-    this.layer(this.back, paintMeadow(), 1, -10, 74);
+    this.land.addChild(this.placeLayer);
+    this.layer(this.land, paintMeadow(), 1, -10, 74);
+    this.land.addChild(this.fieldLayer);
 
     this.layer(this.front, paintWater(), 0.5, SHORE, 330);
     this.front.addChild(this.shine, this.mirror);
     this.layer(this.front, paintRipples(7), 1.15, SHORE, 330).alpha = 0.55;
     if (!simple) this.layer(this.front, paintRipples(91), 0.8, SHORE, 330).alpha = 0.5;
     this.layer(this.front, paintBank(), 1.02, SHORE - 34, 44);
+    this.front.addChild(this.bankLayer);
     const clumps = [4, 27, 66].map(paintReeds);
     for (let i = 0; i < 9; i += 1) {
       const view = this.front.addChild(new Sprite(clumps[i % 3] ?? steam()));
@@ -482,18 +503,27 @@ export class Scenery {
     if (place === this.place) return;
     this.place = place;
     if (!place || this.places.has(place)) return;
-    const view = this.placeLayer.addChild(new Container());
-    view.alpha = 0;
-    const sprite = this.layer(view, paintPlace(place), place === 'poppies' ? 1 : 0.55, -112, 130);
-    const layer = this.layers.find((l) => l.view === sprite);
-    if (place === 'windmills') {
-      for (const [x, size] of MILLS) {
+    const fresh = (parent: Container): Container => {
+      const view = parent.addChild(new Container());
+      view.alpha = 0;
+      return view;
+    };
+    const views: Container[] = [];
+    if (place === 'poppies') {
+      views.push(fresh(this.fieldLayer), fresh(this.bankLayer));
+      this.layer(views[0] ?? this.land, paintPoppies(1, 30, 420), 1, -28, 30);
+      this.layer(views[1] ?? this.front, paintPoppies(2, 32, 210), 1.02, SHORE - 31, 32);
+    } else {
+      const view = fresh(this.placeLayer);
+      views.push(view);
+      this.layer(view, paintPlace(place), 0.55, -172, 200);
+      for (const [x, size] of place === 'windmills' ? MILLS : []) {
         const blades = view.addChild(new Sprite(this.bladeArt));
         blades.anchor.set(0.5);
         this.blades.push({ view: blades, x, size });
       }
     }
-    if (layer) this.places.set(place, { view, layer });
+    this.places.set(place, views);
     this.fit();
   }
 
@@ -503,11 +533,11 @@ export class Scenery {
   private hill(speed: number, below: number, hill: Hill, base: number): void {
     const lift = base + below;
     const raised: Hill = { ...hill, crest: (x) => lift + hill.crest(x) };
-    this.layer(this.back, paintHill(raised), speed, below - hill.tall, hill.tall);
+    this.layer(this.land, paintHill(raised), speed, below - hill.tall, hill.tall);
   }
 
   private drift(texture: Texture, speed: number, x: number, y: number, size: readonly [number, number], alpha: number): void {
-    const view = this.back.addChild(new Sprite(texture));
+    const view = this.land.addChild(new Sprite(texture));
     view.anchor.set(0.5);
     view.alpha = alpha;
     this.drifters.push({ view, speed, x, y, size });
@@ -566,8 +596,8 @@ export class Scenery {
     for (const { view, top, tall } of this.layers) {
       view.position.set(0, Math.floor(railY + top * unit));
       const water = tall === 330;
-      view.setSize(width, water ? depth + 2 : Math.ceil(tall * unit));
-      view.tileScale.set((TILE * unit) / view.texture.width, (water ? (depth + 6) / view.texture.height : (tall * unit) / view.texture.height));
+      view.setSize(width, water ? depth + Scenery.SPARE : Math.ceil(tall * unit));
+      view.tileScale.set((TILE * unit) / view.texture.width, (water ? (depth + Scenery.SPARE + 4) / view.texture.height : (tall * unit) / view.texture.height));
     }
     for (const { view, y, size } of this.drifters) {
       view.y = y * unit;
@@ -583,7 +613,8 @@ export class Scenery {
   /** `distance` is how far the train has rolled, in pixels. `still` stops everything that moves on its own. */
   update(distance: number, time: number, still: boolean, light: Light, dt: number): void {
     const { unit, width, railY } = this;
-    this.back.tint = light.land;
+    this.land.tint = light.land;
+    this.land.tint = light.land;
     this.sky.tint = light.sky;
     this.front.tint = light.land;
     const { night, sunk } = light;
@@ -596,13 +627,13 @@ export class Scenery {
     this.moon.alpha = this.stars.alpha;
     this.moon.position.set(width * 0.72, railY * (0.52 - 0.28 * night));
     this.shine.x = night > 0.6 ? this.moon.x : this.sun.x;
-    for (const [id, { view }] of this.places) {
+    for (const [id, views] of this.places) for (const view of views) {
       view.alpha += ((id === this.place ? 1 : 0) - view.alpha) * Math.min(1, dt * 0.9);
       view.visible = view.alpha > 0.01;
     }
     const mills = (distance * 0.55) % (TILE * unit);
     for (const { view, x, size } of this.blades) {
-      view.position.set((((x * unit - mills) % (TILE * unit)) + TILE * unit) % (TILE * unit), railY + (10 - 62 * size) * unit);
+      view.position.set((((x * unit - mills) % (TILE * unit)) + TILE * unit) % (TILE * unit), railY + (-22 - 62 * size) * unit);
       view.scale.set((unit * size) / 2);
       view.rotation = still ? 0.4 : time * 0.5 + x;
     }

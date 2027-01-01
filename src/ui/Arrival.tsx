@@ -83,7 +83,7 @@ export function EncounterBanner() {
   return (
     <div className={`encounter ${settled ? (met.won ? 'won' : 'lost') : ''}`} role="status" data-testid="encounter">
       <b>{spec.name}</b>
-      <span>{settled ? (met.won ? spec.won : spec.lost) : `They’re after ${spec.targets}.`}</span>
+      <span>{settled ? (met.won ? spec.won : spec.lost) : `${spec.name} ${spec.plan} ${spec.targets}.`}</span>
       {settled && <small>{met.won ? `You get ${spec.reward}.` : `${percent(met.lost)} of the cargo is gone. ${met.defense > 0 ? 'Stronger or closer guards would help.' : 'A Guard Car would help.'}`}</small>}
     </div>
   );

@@ -13,12 +13,13 @@ export const ForecastTag = ({ value }: { value: Forecast }) => <span className={
 export const percent = (share: number): string => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`;
 
 const REWARD: Record<EncounterKind, string> = {
-  bandits: 'Hold them off for +50% cargo', storm: 'Hold firm for an uncommon find or better', moths: 'Charm them for a bonus decoration',
+  bandits: 'Win +50% cargo', storm: 'Win an uncommon find or better', moths: 'Win a bonus decoration',
 };
 
 function Card({ route, index }: { route: RouteCard; index: number }) {
   const { game } = useGame();
   const spec = ROUTE[route.kind];
+  const place = SCENERY.find((s) => s.id === route.scenery);
   const met = scout(game, route);
   const odds = oddsOn(game, route.kind);
   const cargo = cargoOn(game, route.kind);
@@ -30,11 +31,11 @@ function Card({ route, index }: { route: RouteCard; index: number }) {
       onFocus={() => session.setUi({ scouting: index })} onBlur={() => session.setUi({ scouting: null })}
     >
       <PlaceArt id={route.scenery} />
-      <h3>{SCENERY.find((s) => s.id === route.scenery)?.name}</h3>
+      <h3>{place?.name}</h3>
       <p className="route-kind">{spec.name}{met ? <ForecastTag value={forecast(met)} /> : <span className="forecast safe">No danger</span>}</p>
       <p className="what">{met
-        ? <><b>{ENCOUNTER[met.kind].name}</b> go for {ENCOUNTER[met.kind].targets}. {REWARD[met.kind]}.</>
-        : 'A quiet ride with nothing to worry about.'}</p>
+        ? <><b>{ENCOUNTER[met.kind].name}</b> {ENCOUNTER[met.kind].plan} {ENCOUNTER[met.kind].targets}. {REWARD[met.kind]}.</>
+        : place?.line}</p>
       {met && (
         <div className="balance" title={`Your guards give ${formatNumber(met.defense)} of the ${formatNumber(met.danger)} needed`}>
           <div className="line"><i style={{ width: `${Math.min(1, met.defense / met.danger) * 100}%` }} /></div>

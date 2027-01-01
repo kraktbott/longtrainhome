@@ -13,6 +13,7 @@
     "check": "node scripts/check.mjs",
     "e2e": "playwright test --trace off",
     "sim": "tsx sim/run.ts",
+    "listen": "tsx sim/listen.ts",
     "shots": "tsx sim/shots.ts",
     "frame": "tsx sim/frame.ts",
     "playthrough": "tsx sim/playthrough.ts"

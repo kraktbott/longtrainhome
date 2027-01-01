@@ -16,7 +16,7 @@ export const DAY_SECONDS = 720;
 
 type Key = readonly [at: number, light: Light];
 const DAY: Light = { sky: 0xffffff, land: 0xffffff, train: 0xffffff, night: 0, sunk: 0 };
-const NIGHT: Light = { sky: 0x6872b4, land: 0x7480bb, train: 0xb9bee4, night: 1, sunk: 1 };
+const NIGHT: Light = { sky: 0x7780bd, land: 0x828dc6, train: 0xc4c6e6, night: 1, sunk: 1 };
 const KEYS: readonly Key[] = [
   [0, DAY],
   [0.28, DAY],

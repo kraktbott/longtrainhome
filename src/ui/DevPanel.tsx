@@ -3,12 +3,13 @@ import { CARS, type CarKind } from '../content/cars';
 import { FINDS } from '../content/finds';
 import type { EncounterKind } from '../content/routes';
 import { TUNING } from '../content/tuning';
-import { act, applyAway, arrive, newGame, type GameState } from '../core/game';
+import type { Look } from '../core/finds';
+import { act, applyAway, arrive, deal, newGame, type GameState } from '../core/game';
 import { session, useGame } from './session';
 
 /** A ready-made train for trying the puzzle, or for screenshots. */
 export function preset(kinds: readonly CarKind[], stops: number, slots: number, coins: number, level: number | Record<string, number>): GameState {
-  let state: GameState = { ...newGame(Date.now()), stops, slots, coins: 1e30 };
+  let state: GameState = { ...newGame(Date.now()), stops, slots, coins: 1e30, routes: deal(stops, 7).routes };
   for (const kind of kinds) state = act(state, { type: 'buy', kind }).state;
   const raise = (c: GameState['train'][number]) => ({ ...c, level: typeof level === 'number' ? level : (level[c.kind] ?? 1) });
   return { ...state, coins, train: state.train.map(raise), storage: state.storage.map(raise) };
@@ -20,6 +21,18 @@ export const PRESETS: Record<string, () => GameState> = {
   'Five cars': () => preset(['greenhouse', 'tea', 'library', 'sleeper', 'bakery'], 4, 6, 25_000, 12),
   'All ten, to arrange': () => preset(CARS.map((c) => c.kind), 22, 10, 2_000_000, { tea: 72, sleeper: 68, greenhouse: 63, bakery: 62, library: 50, music: 44, workshop: 36, aquarium: 28, observatory: 12, guard: 1 }),
   'Twenty slots': () => preset([...earning, 'guard', ...earning, 'bakery', 'library'], 30, 20, 120_000_000, { tea: 92, sleeper: 90, greenhouse: 86, bakery: 83, library: 73, music: 67, workshop: 60, aquarium: 55, observatory: 45, guard: 1 }),
+  'Ten for a trip': () => preset(['tea', 'greenhouse', 'guard', 'library', 'sleeper', 'aquarium', 'observatory', 'music', 'workshop', 'bakery'], 16, 10, 2_000_000, { tea: 50, sleeper: 48, greenhouse: 45, bakery: 40, library: 36, music: 30, workshop: 25, aquarium: 16, observatory: 6, guard: 14 }),
+  'Dressed up': () => {
+    const game = preset(['tea', 'greenhouse', 'library', 'guard', 'aquarium', 'sleeper', 'music', 'bakery', 'workshop', 'observatory'], 22, 10, 2_000_000, 30);
+    const looks: Look[] = [
+      { trim: 'boxes', roof: 'lanterns' }, { paint: 'rose', accent: 'ivory' }, { paint: 'plum', trim: 'copper' }, { accent: 'gold' }, { paint: 'aurora', roof: 'snowglobe' },
+      { paint: 'sage', trim: 'boxes' }, { paint: 'honey', roof: 'lanterns', accent: 'coral' }, { paint: 'sky', trim: 'copper' }, { paint: 'apricot' }, { paint: 'aurora', accent: 'gold' },
+    ];
+    return {
+      ...game, train: game.train.map((c, i) => ({ ...c, look: looks[i] ?? {}, painted: true, ...(c.kind === 'guard' ? { trinket: 'owl' as const } : {}) })),
+      collection: { ...game.collection, moonlight: true, found: Object.fromEntries(FINDS.map((f) => [f.id, 1])), seated: ['fox', 'conductor'] },
+    };
+  },
 };
 
 function DevPanel() {

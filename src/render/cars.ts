@@ -470,7 +470,7 @@ export function createCar(kind: CarKind, phase = 0, dress: Dress = {}): CarView 
     const lamp = flicker(time + phase);
     const night = light?.night ?? 0;
     spill.alpha = lamp * (1 + night * 1.2);
-    shine.alpha = lamp * night * 0.75;
+    shine.alpha = lamp * night * 1.5;
     const day = light?.train ?? 0xffffff;
     // Aurora paint drifts between green and violet.
     body.tint = look.paint === 'aurora' ? mix(day, mix(0xbffbe0, 0xf1c4ff, 0.5 + Math.sin(time * 0.35 + phase) * 0.5), 0.5) : day;
@@ -522,7 +522,7 @@ export function createEngine(moonlight = false, fox = false): CarView {
     for (const p of people) p(time);
     const night = light?.night ?? 0;
     spill.alpha = flicker(time) * (1 + night * 1.2);
-    shine.alpha = flicker(time) * night * 0.7;
+    shine.alpha = flicker(time) * night * 1.4;
     beam.alpha = night * 0.5;
     body.tint = moonlight ? mix(light?.train ?? 0xffffff, 0xffffff, 0.6) : light?.train ?? 0xffffff;
   };

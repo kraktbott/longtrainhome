@@ -2,6 +2,14 @@
 
 Newest first.
 
+- **2027-01-01. Encounter danger grows 21% a stop, not 12%.** At 12%, the simulator won every encounter with one guard, so guards were a one-time purchase. Now they need upgrades or a second guard.
+- **2027-01-01. Library base raised from 100 to 135.** With finds in play it had dropped under 3% of income.
+- **2027-01-01. A tie for the Lantern Moths goes to the car nearest the engine,** not a random one. The card promises the result in advance, so there can be no hidden dice.
+- **2027-01-01. The random seed lives in the save.** Every result can be reproduced, and reloading can't reroll a find.
+- **2027-01-01. The first find is always the Window Boxes,** and a first passenger boards by itself if a seat is free. New players see what finds are for.
+- **2027-01-01. Painted cars keep a thin line in their type's color.** Paint is free to clash, and the puzzle stays readable.
+- **2027-01-01. The view rises while route cards are open.** Otherwise the cards covered the cars that encounters target.
+- **2027-01-01. Two volume sliders: music, and train with effects.** `npm run listen` renders all sound offline and reports loudness, since it can't be heard here.
 - **2026-12-31. Scenery is painted on the processor, not the graphics card** (`willReadFrequently` in `paint.ts`). Without a real graphics card, painting the strokes took 7 seconds instead of 1. GitHub's test machines caught it. `?quality=low` also paints fewer pixels and skips mist and grain.
 - **2026-12-31. The landscape is painted in code, once, at load.** Hundreds of brush strokes per layer go onto off-screen pictures that then slide past. Rich texture, almost no cost per frame.
 - **2026-12-31. The cars get soft washes of paint, not brush strokes.** Strokes on the shells looked like wood grain and lost the sleek look.

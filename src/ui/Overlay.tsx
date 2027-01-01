@@ -106,7 +106,7 @@ function Tooltip() {
       className="front"
       at={() => {
         const p = session.scene.carPosition(car.id);
-        return p && { x: Math.max(130, Math.min(window.innerWidth - 130, p.x)), y: p.y - 126 * session.scene.zoom };
+        return p && { x: Math.max(142, Math.min(window.innerWidth - 142, p.x)), y: p.y - 126 * session.scene.zoom };
       }}
     >
       <div className="tooltip" role="tooltip">

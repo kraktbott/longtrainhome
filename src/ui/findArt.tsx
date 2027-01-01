@@ -33,9 +33,9 @@ const PLACE: Record<SceneryId, ReactNode> = {
 };
 
 export const PlaceArt = ({ id }: { id: SceneryId }) => (
-  <svg viewBox="0 0 210 76" preserveAspectRatio="xMidYMax slice" className="place" aria-hidden="true">
+  <svg viewBox="0 27 210 42" preserveAspectRatio="xMidYMax slice" className="place" aria-hidden="true">
     <defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#b7bfe0" /><stop offset="1" stopColor="#f9dfcb" /></linearGradient></defs>
-    <path d="M0 0h210v76H0z" fill="url(#dusk)" /><circle cx="160" cy="24" r="9" fill="#fff8e6" />
+    <path d="M0 0h210v76H0z" fill="url(#dusk)" /><circle cx="106" cy="38" r="9" fill="#fff8e6" />
     <path d="M0 50c40-22 70-4 105-12s70-10 105 6v32H0z" fill="#bcc0da" /><path d="M0 60c50-12 90 4 130-4s60-2 80 2v18H0z" fill="#93b596" />
     {PLACE[id]}
   </svg>

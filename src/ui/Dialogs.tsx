@@ -81,6 +81,18 @@ function Discovery() {
   );
 }
 
+function Volume({ label, of }: { label: string; of: 'music' | 'effects' }) {
+  return (
+    <label className="volume">{label}
+      <input
+        type="range" min="0" max="100" step="5" value={Math.round(session.volumes[of] * 100)}
+        onChange={(e) => session.setVolumes({ ...session.volumes, [of]: Number(e.target.value) / 100 })}
+        onPointerUp={() => session.play('milestone')}
+      />
+    </label>
+  );
+}
+
 function Settings() {
   const { ui } = useGame();
   const [text, setText] = useState('');
@@ -107,6 +119,8 @@ function Settings() {
   };
   return (
     <Dialog title="Settings" onClose={() => session.setUi({ settings: false })}>
+      <Volume label="Music" of="music" />
+      <Volume label="Train and effects" of="effects" />
       <label className="check">
         <input type="checkbox" checked={session.reducedMotion} onChange={(e) => session.setReducedMotion(e.target.checked)} />
         Reduced motion
@@ -157,7 +171,7 @@ function Messages() {
       {ui.toasts.map((t) => (
         <div key={t.key} className="toast" data-testid="toast"><b>{t.text}</b>{t.detail && <span>{t.detail}</span>}</div>
       ))}
-      {hint && !ui.drag && ui.toasts.length === 0 && !ui.discovery && !ui.arrival && !playing(game) && <div className="hint" data-testid="hint">{HINTS[hint]}</div>}
+      {hint && !ui.drag && ui.toasts.length === 0 && !ui.discovery && !ui.arrival && !ui.routes && !playing(game) && <div className="hint" data-testid="hint">{HINTS[hint]}</div>}
     </div>
   );
 }
