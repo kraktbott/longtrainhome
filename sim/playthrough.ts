@@ -50,11 +50,10 @@ while (Date.now() - started < 100_000) {
     } else click('[data-testid=choose-route]');
     if (!document.querySelector('[data-testid=build]')) document.querySelector<HTMLButtonElement>('.tab')?.click();
     if (n % 3 === 0) click('.slot-card .buy');
-    const slots = document.querySelector('.slot-card .own')?.textContent?.match(/(\d+) of (\d+)/);
     const cars = document.querySelectorAll<HTMLButtonElement>('[data-testid=car]');
     const fresh = [...document.querySelectorAll<HTMLButtonElement>('.card.new:not([data-kind=guard]) .buy')].some((b) => !b.disabled);
-    if (!slots) return 'wait';
-    const full = slots[1] === slots[2];
+    if (!document.querySelector('.slot-card')) return 'wait';
+    const full = !document.querySelector('.slot-hit');
     if (fresh && full) {
       // Make room for something new by storing the oldest repeat, as a player would.
       const order = ['tea', 'sleeper', 'greenhouse', 'bakery', 'library', 'music', 'workshop'];
