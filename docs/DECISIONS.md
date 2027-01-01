@@ -2,6 +2,8 @@
 
 Newest first.
 
+- **2027-01-01. Phones get the same interface rearranged with CSS, not a separate one.** Connor asked for basics without major changes. Desktop layout is untouched.
+- **2027-01-01. On touch, a car lifts after a short hold, and a sideways swipe pans.** Otherwise every attempt to look along the train would rearrange it.
 - **2027-01-01. Encounters are decided 12 seconds after visitors arrive, not at once.** The review bought guard levels during an encounter and they were ignored. Now they count, and a trip has something to do in the middle.
 - **2027-01-01. A slot can only be bought when the train is full.** It was the first thing a newcomer could afford, and it did nothing for them.
 - **2027-01-01. Useless duplicates are three times rarer, and moths bring something missing.** In the review, 7 of 15 finds were repeats.

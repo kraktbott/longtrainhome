@@ -31,6 +31,7 @@ export const TypeTag = ({ type }: { type: CarType }) => (
 
 export const GearIcon = () => <Svg size={18}><circle cx="8" cy="8" r="2.200" /><path d="M8 1.800v2M8 12.200v2M1.800 8h2M12.200 8h2M3.600 3.600l1.400 1.400M11 11l1.400 1.400M3.600 12.400L5 11M11 5l1.400-1.400" /></Svg>;
 export const UndoIcon = () => <Svg><path d="M6 3L3 6l3 3M3 6h6a4 4 0 0 1 0 8H7" /></Svg>;
+export const WholeIcon = () => <Svg><path d="M5 5L2 8l3 3M11 5l3 3-3 3M2 8h12" /></Svg>;
 export const BuildIcon = () => <Svg><path d="M2 11V5.500h9L14 8v3zM8 2v3M6.500 3.500h3" /><circle cx="5" cy="12" r="1.500" /><circle cx="11" cy="12" r="1.500" /></Svg>;
 export const StorageIcon = () => <Svg><path d="M2 5l6-3 6 3v8H2zM5 13V8h6v5M5 10.500h6" /></Svg>;
 export const BookIcon = () => <Svg><path d="M8 4c-1.500-1-3.500-1.300-6-1v9c2.500-.3 4.500 0 6 1 1.500-1 3.500-1.300 6-1V3c-2.500-.3-4.500 0-6 1zM8 4v9" /></Svg>;

@@ -2,6 +2,12 @@
 
 Newest first. His words are never edited or deleted.
 
+## 2027-01-01, after the milestone 2 message
+
+> Can you add basic functionality for this game to run fine on mobile browser too. Nothing crazy no major changes
+
+**Done.** Same game and features, rearranged for small screens, with touch controls. Desktop is unchanged. Not yet tried on a real phone.
+
 ## 2027-01-01, after playtesting milestone 1
 
 > Approved. Continue

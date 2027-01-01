@@ -54,6 +54,9 @@ const ENGINE_FRONT = 100;
 /** Space kept clear on the right for the car panel, so it never covers the train. */
 const RIGHT_SPACE = 344;
 const LEFT_SPACE = 28;
+/** Windows this small use the phone layout. The same numbers are in styles.css. */
+const NARROW = 640;
+const SHORT = 500;
 
 /** World x of a slot's center. The engine is at 0 and the train stretches to the left. */
 export const slotX = (index: number): number => -(ENGINE_WIDTH / 2 + 8 + PITCH / 2 + index * PITCH);
@@ -80,6 +83,8 @@ export class Scene {
   /** How far the view is raised to make room for the route cards, in pixels. */
   private lift = 0;
   raised = false;
+  /** True while something covers the bottom of the window, which on a phone is where the train would be. */
+  sheetOpen = false;
   /** Development only: seconds added to the clock in the sky. */
   clock = 0;
   private visit: { actors: Visit; shields: { sprite: Sprite; id: number }[] } | null = null;
@@ -253,8 +258,24 @@ export class Scene {
     return Math.max(0.8, Math.min(this.height / 720, 2));
   }
 
+  /** A phone held upright, where panels open below the train instead of beside it. */
+  private get narrow(): boolean {
+    return this.width <= NARROW;
+  }
+
+  /** A phone held sideways. */
+  private get short(): boolean {
+    return this.height <= SHORT;
+  }
+
+  private get leftSpace(): number {
+    return this.narrow ? 12 : LEFT_SPACE;
+  }
+
   /** Space kept free on the right. */
   private get rightGoal(): number {
+    if (this.narrow) return 16;
+    if (this.short) return this.panelOpen ? 306 : 40;
     if (this.panelOpen) return RIGHT_SPACE;
     if (this.camera.mode === 'all') return 48;
     // A short train always leaves room, so it doesn't jump when the panel opens. A long one uses the space.
@@ -263,7 +284,7 @@ export class Scene {
   }
 
   private get clearWidth(): number {
-    return Math.max(320, this.width - this.rightGoal - LEFT_SPACE);
+    return Math.max(this.narrow ? 280 : 320, this.width - this.rightGoal - this.leftSpace);
   }
 
   private get tail(): number {
@@ -435,7 +456,8 @@ export class Scene {
     c.x += (c.goalX - c.x) * ease;
     c.zoom += (c.goalZoom - c.zoom) * ease;
     this.right += (this.rightGoal - this.right) * ease;
-    this.lift += ((this.raised ? Math.min(Scenery.SPARE, this.height * 0.14) : 0) - this.lift) * ease;
+    const makeRoom = this.raised || (this.sheetOpen && (this.narrow || this.short));
+    this.lift += ((makeRoom ? Math.min(Scenery.SPARE, this.height * 0.14) : 0) - this.lift) * ease;
     this.app.stage.y = -this.lift;
     this.world.scale.set(c.zoom);
     this.world.position.set(this.screenX(0), this.railY);
@@ -453,7 +475,7 @@ export class Scene {
   }
 
   private edgePan(dt: number): void {
-    const edge = 90;
+    const edge = Math.min(90, this.width * 0.13);
     if (this.pointer.x < edge) this.panBy((edge - this.pointer.x) * 9 * dt);
     if (this.pointer.x > this.width - this.right - edge) this.panBy((this.width - this.right - edge - this.pointer.x) * 5 * dt);
   }

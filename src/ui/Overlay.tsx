@@ -89,7 +89,7 @@ function Cars() {
         className={`car-hit ${met?.targets.includes(car.id) ? `target ${met.won ? 'safe' : ''}` : ''}`} style={size} aria-label={session.describeCar(car, i)} aria-pressed={ui.selected === car.id}
         data-testid="car" data-kind={car.kind} data-id={car.id}
         onPointerDown={(e) => session.press({ id: car.id }, e)}
-        onPointerEnter={() => session.setUi({ hovered: car.id })}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') session.setUi({ hovered: car.id }); }}
         onPointerLeave={() => { if (session.ui.hovered === car.id) session.setUi({ hovered: null }); }}
         onClick={() => { if (!session.wasDrag()) session.select(ui.selected === car.id ? null : car.id); }}
       />
@@ -142,7 +142,7 @@ function MoreCars() {
   const { back, front } = session.scene.hidden();
   const show = (count: number, side: 'back' | 'front') => count > 0 && !ui.drag && (
     <button
-      className={`more panel num ${side}`} aria-label={`${count} more ${count === 1 ? 'car' : 'cars'} toward the ${side}`}
+      className={`more panel num ${side} ${ui.panel || ui.selected !== null ? 'lifted' : ''}`} aria-label={`${count} more ${count === 1 ? 'car' : 'cars'} toward the ${side}`}
       onClick={() => session.scene.panBy((side === 'back' ? 1 : -1) * window.innerWidth * 0.55)}
     >{side === 'back' ? `‹ ${count} more` : `${count} more ›`}</button>
   );

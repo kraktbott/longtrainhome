@@ -170,7 +170,11 @@ export class Sound {
 
   /** Call from a click or key press. */
   wake(): void {
-    if (this.ctx) return;
+    if (this.ctx) {
+      // Phones start silent and go quiet after a call or a lock.
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+      return;
+    }
     try {
       this.ctx = new AudioContext();
     } catch {

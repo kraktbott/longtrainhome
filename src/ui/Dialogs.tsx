@@ -5,7 +5,7 @@ import { awayCap } from '../core/game';
 import { formatDuration, formatNumber, formatPercent } from '../core/format';
 import { playing } from './Arrival';
 import { CloseIcon, CoinIcon } from './icons';
-import { session, useGame } from './session';
+import { session, TOUCH, useGame } from './session';
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -126,7 +126,7 @@ function Settings() {
         Reduced motion
       </label>
       <h3>Your save</h3>
-      <p className="note">The game saves by itself in this browser. Export a copy to keep it safe or move it to another computer.</p>
+      <p className="note">The game saves by itself in this browser. Export a copy to keep it safe or move it to another device.</p>
       <div className="row">
         <button className="plain" onClick={download}>Export save</button>
         <label className="plain file">
@@ -152,11 +152,11 @@ function Settings() {
 
 const HINTS: Record<Hint, string> = {
   'first-car': 'Buy the Tea Car below to start earning.',
-  'first-upgrade': 'Click the Tea Car to upgrade it.',
+  'first-upgrade': `${TOUCH ? 'Tap' : 'Click'} the Tea Car to upgrade it.`,
   'second-car': 'You can afford the Sleeper now.',
   'first-trip': 'Choose a route when you’re ready. New cars wait at the stops.',
   travelling: 'Cars affect the ones beside them. Food likes Nature, and there’s a Greenhouse at the next stop.',
-  'first-neighbors': 'Food and Nature help each other. Drag a car to put them side by side.',
+  'first-neighbors': `Food and Nature help each other. ${TOUCH ? 'Hold a car, then move it' : 'Drag a car'} to put them side by side.`,
   'first-find': 'Open Decorate to try on the Window Boxes. Charm makes rare finds likelier.',
   'first-guard': 'Scenic and Wild routes are open. A Guard Car keeps cargo safe there.',
   'first-slot': 'The train is full. You can buy another slot in Build.',
@@ -166,7 +166,7 @@ function Messages() {
   const { game, ui } = useGame();
   const hint = nextHint(game);
   return (
-    <div className={`messages ${ui.selected !== null && ui.panel !== 'decorate' ? 'beside' : ''}`} aria-live="polite">
+    <div className={`messages ${ui.panel || ui.selected !== null ? 'busy' : ''} ${ui.selected !== null && ui.panel !== 'decorate' ? 'beside' : ''}`} aria-live="polite">
       {ui.saveFailed && <div className="toast warn"><b>This browser isn’t saving your game</b><span>Export a copy in Settings before you close this page.</span></div>}
       {ui.toasts.map((t) => (
         <div key={t.key} className="toast" data-testid="toast"><b>{t.text}</b>{t.detail && <span>{t.detail}</span>}</div>

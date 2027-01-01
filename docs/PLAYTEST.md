@@ -12,6 +12,9 @@ Your milestone 1 train is still there. For the full first ten minutes, start ove
 ## A quick look further ahead
 https://kraktbott.github.io/longtrainhome/?dev=1 has a separate test save, so your real train is safe. Press **Dressed up**, then **Later in the day** about five times to see it at night.
 
+## On your phone
+The same link works, upright or sideways. Swipe to look along the train, hold a car to move it, and pull a card up from Build to place it. A phone keeps its own save. To move your train, export it in Settings on one device and import it on the other.
+
 ## Questions
 1. Did you want one more trip?
 2. Which play style did you drift toward: arranging, decorating, or hunting for finds?
