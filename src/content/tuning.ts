@@ -24,7 +24,6 @@ export const TUNING = {
   tripSeconds: 180,
   /** The first trips are short, so neighbors start to matter early. */
   firstTripsSeconds: [60, 120] as readonly number[],
-  gentleCargoSeconds: 60,
   /** The first trip is offered after this long, or as soon as two cars are owned. */
   firstTripSeconds: 120,
 

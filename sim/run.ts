@@ -38,8 +38,8 @@ const median = (list: number[]): number => [...list].sort((a, b) => a - b)[Math.
 const problems: string[] = [];
 const pad = (v: string | number, n: number) => String(v).padStart(n);
 
-console.log('Region 1, every trip Gentle. Medians of 3 seeds. Milestone 1 rules only: no encounters, finds, or charm yet.\n* = one sitting with no time away\n');
-console.log('style       session  sessions  minutes  layout value  longest wait      train  types that matter  coins/s at end');
+console.log('Region 1 with the full rules. Medians of 3 seeds.\n* = one sitting with no time away\n');
+console.log('style       session  sessions  minutes  layout value  longest wait      train  types that matter  coins/s at end    won/met  finds  charm');
 const all: Record<string, Report[]> = {};
 plans.forEach((plan, i) => {
   const runs = results[i] ?? [];
@@ -50,6 +50,8 @@ plans.forEach((plan, i) => {
     label(plan).padEnd(11), pad(`${plan.sessionMinutes}m`, 7), pad(mid((r) => r.sessions), 9), pad(mid((r) => r.minutes).toFixed(0), 8),
     pad(`${mid((r) => r.layoutValue).toFixed(2)}x`, 13), pad(`${slowest.longestWait}s at ${slowest.longestWaitAt.toFixed(0)}m`, 13),
     pad(mid((r) => r.state.train.length), 10), pad(mid((r) => r.typesThatMatter), 19), pad(formatNumber(mid((r) => r.state.stats.bestRate)), 15),
+    pad(`${mid((r) => r.state.stats.encountersWon)}/${mid((r) => r.state.stats.encountersWon + r.state.stats.encountersLost)}`, 10),
+    pad(mid((r) => r.findsOwned), 6), pad(mid((r) => r.state.stats.bestCharm), 6),
   );
   if (runs.some((r) => !r.finished)) problems.push(`${label(plan)} did not finish region 1`);
   const sessions = mid((r) => r.sessions);

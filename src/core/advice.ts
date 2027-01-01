@@ -1,7 +1,7 @@
 import { CARS, type CarSpec } from '../content/cars';
 import { TUNING } from '../content/tuning';
-import { slotCost, trainReport } from './economy';
-import { canStartTrip, isFull, isUnlocked, ownedCount, previewUpgrade, priceOf, type Car, type GameState } from './game';
+import { slotCost } from './economy';
+import { canStartTrip, isFull, isUnlocked, ownedCount, previewUpgrade, priceOf, reportOf, type Car, type GameState } from './game';
 
 export type Suggestion =
   | { readonly type: 'car'; readonly car: CarSpec }
@@ -37,7 +37,7 @@ export function nextHint(state: GameState): Hint | null {
   if (owned === 0) return 'first-car';
   if (state.stops > 0) {
     const has = (kind: Car['kind']) => state.train.some((c) => c.kind === kind);
-    const linked = trainReport(state.train).links.some((l) => l.effect > 0);
+    const linked = reportOf(state).links.some((l) => l.effect > 0);
     if (!linked && has('greenhouse') && (has('tea') || has('bakery'))) return 'first-neighbors';
     if (isFull(state) && slotCost(state.slots) <= state.coins) return 'first-slot';
     return null;
@@ -48,5 +48,5 @@ export function nextHint(state: GameState): Hint | null {
     if (tea && tea.level < 4 && previewUpgrade(state, tea.id, 1).affordable) return 'first-upgrade';
   }
   if (canStartTrip(state)) return 'first-trip';
-  return state.tripElapsed !== null ? 'travelling' : null;
+  return state.trip !== null ? 'travelling' : null;
 }

@@ -31,6 +31,33 @@ describe('round trip', () => {
   });
 });
 
+describe('milestone 2 saves', () => {
+  const dressed = (): GameState => ({
+    ...sample(), trainName: 'Evening Star', seed: 99,
+    train: [{ id: 1, kind: 'tea', level: 3, name: 'Mabel', trinket: 'teapot', painted: true, look: { paint: 'aurora', accent: 'gold', roof: 'lanterns', trim: 'copper' } }],
+    storage: [],
+    collection: { found: { teapot: 4, aurora: 1, lanterns: 1, copper: 1, fox: 1, chef: 1 }, passengers: ['fox', 'chef'], moonlight: false, stardust: 12, drought: 8 },
+    trip: {
+      route: { kind: 'wild', scenery: 'birches', encounter: 'bandits' }, elapsed: 120,
+      encounter: { kind: 'bandits', danger: 50, defense: 25, won: false, lost: 0.25, targets: [1] },
+    },
+  });
+  test('looks, finds, names, and a trip under way survive', () => {
+    expect(deserialize(serialize(dressed()))).toEqual({ ...dressed(), history: [] });
+  });
+  test('unknown looks and unfound passengers are dropped without losing the save', () => {
+    const back = deserialize(serialize(dressed()).replace('"lanterns","trim"', '"hat","trim"').replace('"passengers":["fox","chef"]', '"passengers":["owl","chef"]'));
+    expect(back.train[0]?.look).toEqual({ paint: 'aurora', accent: 'gold', trim: 'copper' });
+    expect(back.collection.passengers).toEqual(['chef']);
+  });
+  test('a milestone 1 trip carries on as a Gentle one', () => {
+    const s = deserialize(readFileSync('tests/saves/v1-milestone1.json', 'utf8'));
+    expect(s.trip).toMatchObject({ route: { kind: 'gentle' }, elapsed: 0 });
+    expect(s.routes.map((r) => r.kind)).toEqual(['gentle', 'scenic', 'wild']);
+    expect(s.stats.trips.gentle).toBe(9);
+  });
+});
+
 describe('damaged saves', () => {
   test.each([
     ['not json', 'hello'], ['wrong shape', '[]'], ['future version', '{"version":999,"game":{}}'], ['no game', '{"version":1}'],

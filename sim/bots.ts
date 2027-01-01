@@ -1,8 +1,12 @@
 import { CAR, CARS, type CarKind } from '../src/content/cars';
 import { TUNING } from '../src/content/tuning';
-import { slotCost, trainReport } from '../src/core/economy';
+import { FIND, FINDS, type PassengerId, type TrinketId } from '../src/content/finds';
+import { PAINTS } from '../src/content/looks';
+import { slotCost } from '../src/core/economy';
+import { forecast } from '../src/core/encounter';
+import { aboard, seatsOn, trinketFits } from '../src/core/finds';
 import {
-  act, applyAway, canStartTrip, isFull, isUnlocked, newGame, ownedCount, previewPlacements, previewUpgrade, priceOf,
+  act, applyAway, canStartTrip, cargoOn, findCar, repaintCost, reportOf, scout, isFull, isUnlocked, newGame, ownedCount, previewPlacements, previewUpgrade, priceOf,
   rateOf, tick, type Action, type GameState,
 } from '../src/core/game';
 import { strongLayout } from './layout';
@@ -31,6 +35,7 @@ export interface Report {
   /** Car types that each earn at least 3% of the whole. If this is low, most of the layout doesn't matter. */
   readonly typesThatMatter: number;
   readonly state: GameState;
+  readonly findsOwned: number;
 }
 
 /** How often a simulated player looks up and does something. */
@@ -59,6 +64,7 @@ function options(state: GameState): Option[] {
     }
   }
   for (const car of state.train) {
+    if (car.kind === 'guard') continue;
     const quote = previewUpgrade(state, car.id, 1);
     list.push({ action: { type: 'upgrade', id: car.id, count: 1 }, cost: quote.cost, gain: quote.delta });
   }
@@ -71,7 +77,7 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
   const rng = createRng(seed);
   const pick = <T>(list: readonly T[]): T | undefined => list[Math.floor(rng() * list.length)];
   let now = 1_000_000;
-  let state = newGame(now);
+  let state = newGame(now, seed * 7919);
   const firstBought: Partial<Record<CarKind, number>> = {};
   let wait = 0;
   let grownFrom = 0;
@@ -101,10 +107,14 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
   };
 
   const arrangeWell = () => {
-    const key = [...state.train, ...state.storage].map((c) => c.id).join() + state.slots;
+    const key = [...state.train, ...state.storage].map((c) => c.id).join() + state.slots + aboard(state).join();
     if (key === arrangedFor) return;
     arrangedFor = key;
-    const train = strongLayout([...state.train, ...state.storage], state.slots, rng, 2);
+    const all = [...state.train, ...state.storage];
+    const guards = all.filter((c) => c.kind === 'guard').slice(0, plan.style === 'hunter' ? 2 : 1);
+    const train = strongLayout(all.filter((c) => c.kind !== 'guard'), state.slots - guards.length, (cars) => rateOf(state, cars), rng, 2);
+    // Two guards stand near the ends, one stands in the middle.
+    guards.forEach((g, i) => train.splice(guards.length === 1 ? Math.floor(train.length / 2) : i === 0 ? 2 : train.length - 2, 0, g));
     const kept = new Set(train.map((c) => c.id));
     state = { ...state, train, storage: [...state.train, ...state.storage].filter((c) => !kept.has(c.id)) };
   };
@@ -126,7 +136,6 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
   };
 
   /** One of everything, repainted (25% of its price), then sorted by color with no eye on the numbers. */
-  const painted = new Set<number>();
   const decorate = () => {
     for (const car of CARS) {
       if (isUnlocked(state, car.kind) && ownedCount(state, car.kind) === 0 && state.coins >= priceOf(state, car.kind)) {
@@ -134,16 +143,63 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
         run({ type: 'buy', kind: car.kind });
       }
     }
-    // Painting comes in milestone 2, so its cost is taken directly.
-    const plain = state.train.find((c) => !painted.has(c.id));
-    if (plain && state.coins >= CAR[plain.kind].price * 0.25) {
-      state = { ...state, coins: state.coins - CAR[plain.kind].price * 0.25 };
-      painted.add(plain.id);
-    }
+    const plain = state.train.find((c) => !c.painted);
+    if (plain && state.coins >= repaintCost(plain)) run({ type: 'decorate', id: plain.id, look: { paint: (pick(PAINTS) ?? PAINTS[0])?.id ?? 'clay' } });
     const car = pick(state.train);
     if (car) run({ type: 'upgrade', id: car.id, count: 1 });
     if (state.stats.moves < state.train.length * 3 && car) {
       run({ type: 'place', source: { id: car.id }, index: Math.floor(rng() * state.train.length) });
+    }
+  };
+
+  /** Wears the best of everything found, which costs nothing. */
+  const useFinds = () => {
+    const { found } = state.collection;
+    if (found.moonlight && !state.collection.moonlight) run({ type: 'skin', on: true });
+    for (const t of FINDS.filter((f) => f.kind === 'trinket' && found[f.id]).map((f) => f.id as TrinketId)) {
+      const report = reportOf(state);
+      const best = state.train.map((c, i) => ({ c, worth: report.cars[i]?.solo ?? 0 }))
+        .filter(({ c }) => trinketFits(t, c) && (!c.trinket || c.trinket === t)).sort((a, b) => b.worth - a.worth)[0];
+      if (best && best.c.trinket !== t) run({ type: 'equip', trinket: t, id: best.c.id });
+    }
+    const wanted = (['drummer', 'chef', 'conductor', 'fox'] as PassengerId[]).filter((p) => found[p]).slice(0, seatsOn(state.train.length));
+    for (const p of wanted) if (!aboard(state).includes(p)) run({ type: 'seat', passenger: p, on: true });
+    const dearest = FINDS.filter((f) => !found[f.id]).sort((a, b) => FIND[b.id].rarity.length - FIND[a.id].rarity.length);
+    for (const f of dearest) if (run({ type: 'buyFind', find: f.id })) break;
+    if (plan.style === 'casual' && rng() < 0.9) return;
+    const roof = found.snowglobe ? 'snowglobe' : found.lanterns ? 'lanterns' : null;
+    const trim = found.copper ? 'copper' : found.boxes ? 'boxes' : null;
+    for (const c of state.train) {
+      if ((c.look?.roof ?? null) !== roof || (c.look?.trim ?? null) !== trim || (found.aurora && c.look?.paint !== 'aurora')) {
+        run({ type: 'decorate', id: c.id, look: { roof, trim, ...(found.aurora ? { paint: 'aurora' as const } : {}) } });
+      }
+    }
+  };
+
+  /** Hires and trains guards, spending at most a share of what one trip's cargo pays. */
+  const hireGuards = () => {
+    if (!isUnlocked(state, 'guard') || plan.style === 'casual') return;
+    const share = plan.style === 'hunter' ? 1 : 0.5;
+    const wanted = plan.style === 'hunter' && state.slots > 8 ? 2 : 1;
+    const budget = () => Math.min(state.coins, cargoOn(state, 'gentle') * share);
+    if (ownedCount(state, 'guard') < wanted && priceOf(state, 'guard') <= budget()) run({ type: 'buy', kind: 'guard' });
+    for (const g of [...state.train, ...state.storage].filter((c) => c.kind === 'guard')) {
+      for (let n = 0; n < 3; n += 1) {
+        const now = findCar(state, g.id);
+        if (!now || previewUpgrade(state, g.id, 1).cost > budget()) break;
+        run({ type: 'upgrade', id: g.id, count: 1 });
+      }
+    }
+  };
+
+  const chooseRoute = (): number => {
+    const safe = state.routes.map((r) => { const met = scout(state, r); return met ? forecast(met) : 'safe'; });
+    switch (plan.style) {
+      case 'hunter': return 2;
+      case 'casual': return Math.floor(rng() * 3);
+      case 'decorator': return 1;
+      // Takes the best route it can win, and otherwise plays it safe.
+      default: return safe[2] === 'safe' ? 2 : safe[1] === 'safe' ? 1 : 0;
     }
   };
 
@@ -154,7 +210,11 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
     // Once every stop is done and income is high, players save up for the toll.
     const saving = state.stops >= TUNING.regionGoalStops - 1
       && (TUNING.regionGoalCoins - state.coins) / Math.max(rateOf(state), 1) < 240;
-    if (canStartTrip(state)) run({ type: 'startTrip' });
+    if (canStartTrip(state)) {
+      useFinds();
+      if (!saving) hireGuards();
+      run({ type: 'startTrip', route: chooseRoute() });
+    }
     if (!saving) {
       switch (plan.style) {
         case 'optimizer':
@@ -199,12 +259,13 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
       wait = 0;
     }
   }
-  const report = trainReport(state.train);
+  const report = reportOf(state);
   const share = new Map<CarKind, number>();
   state.train.forEach((c, i) => share.set(c.kind, (share.get(c.kind) ?? 0) + (report.cars[i]?.earnings ?? 0) / report.total));
   return {
     plan, finished: finished(), minutes: minutes(), sessions, firstBought, longestWait, longestWaitAt,
     layoutValue: report.total / report.totalWithoutNeighbors, state,
+    findsOwned: Object.keys(state.collection.found).length,
     typesThatMatter: [...share.values()].filter((v) => v >= 0.03).length,
   };
 }

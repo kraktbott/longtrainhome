@@ -31,7 +31,7 @@ export const CARS: readonly CarSpec[] = [
   { kind: 'greenhouse', name: 'Greenhouse', type: 'nature', unlockStop: 1, price: 600, base: 15, blurb: 'Tomatoes with a window seat.' },
   { kind: 'bakery', name: 'Bakery', type: 'food', unlockStop: 2, price: 4_000, base: 45, blurb: 'You can smell it three cars away.' },
   { kind: 'guard', name: 'Guard Car', type: 'neutral', unlockStop: 3, price: 5_000, base: 0, blurb: 'A lantern, a whistle, and a very good dog.' },
-  { kind: 'library', name: 'Library', type: 'quiet', unlockStop: 4, price: 20_000, base: 100, blurb: 'Late fees are paid in biscuits.' },
+  { kind: 'library', name: 'Library', type: 'quiet', unlockStop: 4, price: 20_000, base: 135, blurb: 'Late fees are paid in biscuits.' },
   { kind: 'music', name: 'Music Car', type: 'lively', unlockStop: 7, price: 100_000, base: 220, blurb: 'The piano is bolted down. Mostly.' },
   { kind: 'workshop', name: 'Workshop', type: 'lively', unlockStop: 11, price: 500_000, base: 480, blurb: 'Fixes anything, loudly.' },
   { kind: 'aquarium', name: 'Aquarium', type: 'nature', unlockStop: 16, price: 2_500_000, base: 1_050, blurb: 'The fish think they are the ones moving.' },

@@ -153,8 +153,8 @@ describe('trips', () => {
     s = tick(s, 59, 1).state;
     expect(s.stops).toBe(0);
     const { state, events } = tick(s, 1, 2);
-    expect(state).toMatchObject({ stops: 1, tripElapsed: null });
-    expect(events).toEqual([{ type: 'arrived', stop: 1, cargo: rateOf(s) * 60, unlocked: ['greenhouse'] }]);
+    expect(state).toMatchObject({ stops: 1, trip: null });
+    expect(events).toMatchObject([{ type: 'arrived', stop: 1, cargo: rateOf(s) * 60, unlocked: ['greenhouse'], find: { id: 'boxes', outcome: 'new' } }]);
     expect(state.coins).toBeCloseTo(coins + rateOf(s) * 120);
   });
   test('only one trip at a time', () => {
@@ -174,7 +174,7 @@ describe('time away', () => {
     const onTrip = tick(act(s, { type: 'startTrip' }).state, 60, 0).state;
     const away = applyAway(onTrip, 600_000);
     expect(away.coins).toBeCloseTo(rateOf(s) * 300);
-    expect(away.state.tripElapsed).toBe(60);
+    expect(away.state.trip?.elapsed).toBe(60);
     expect(away.state.lastSeen).toBe(600_000);
   });
   test('stops counting at eight hours', () => {

@@ -1,13 +1,10 @@
-import { trainReport } from '../src/core/economy';
 import type { Car } from '../src/core/game';
-
-export const rate = (cars: readonly Car[]): number => trainReport(cars).total;
 
 /**
  * Looks for a strong arrangement by swapping and sliding cars until nothing helps, from several
- * random starts. `pool` may hold more cars than there are slots; the rest are left out.
+ * random starts. `pool` may hold more cars than there are slots; the rest are left out. `rate` says what a train earns.
  */
-export function strongLayout(pool: readonly Car[], slots: number, rng: () => number, starts = 3): Car[] {
+export function strongLayout(pool: readonly Car[], slots: number, rate: (cars: readonly Car[]) => number, rng: () => number, starts = 3): Car[] {
   const size = Math.min(slots, pool.length);
   let best = [...pool];
   let bestRate = rate(best.slice(0, size));
