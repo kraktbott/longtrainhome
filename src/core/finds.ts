@@ -32,7 +32,7 @@ export const EMPTY_COLLECTION: Collection = { found: {}, passengers: [], moonlig
 
 export function carCharm(car: Car): number {
   const { look } = car;
-  const paint = look?.paint === 'aurora' ? charmOf('aurora') : car.painted ? T.paintCharm : 0;
+  const paint = look?.paint === 'aurora' ? charmOf('aurora') : look?.paint || look?.accent ? T.paintCharm : 0;
   return paint + (look?.roof ? charmOf(look.roof) : 0) + (look?.trim ? charmOf(look.trim) : 0);
 }
 
@@ -41,8 +41,12 @@ function charmOf(id: FindId): number {
   return 'charm' in find ? find.charm : 0;
 }
 
+/** A colorful train is worth more than one look copied everywhere. */
+export const paletteCharm = (train: readonly Car[]): number =>
+  T.paletteCharm * Math.max(0, new Set(train.flatMap((c) => c.look?.paint ?? [])).size - 1);
+
 export const totalCharm = (state: GameState): number =>
-  state.train.reduce((sum, car) => sum + carCharm(car), 0) + (state.collection.moonlight ? charmOf('moonlight') : 0);
+  state.train.reduce((sum, car) => sum + carCharm(car), 0) + paletteCharm(state.train) + (state.collection.moonlight ? charmOf('moonlight') : 0);
 
 /** From 1 toward 2, and never quite there. */
 export const charmBoost = (charm: number): number => 1 + charm / (charm + T.charmHalf);
@@ -91,7 +95,15 @@ export function findOdds(luck: number, charm: number, drought: number): Odds {
   return { common: 1 - uncommon - rare - legendary, uncommon, rare, legendary };
 }
 
-export function drawFind(odds: Odds, atLeastUncommon: boolean, dice: Dice): FindId {
+type Found = Collection['found'];
+
+/** Owned already, with no rank left to gain. */
+const spent = (found: Found, id: FindId): boolean => {
+  const rank = found[id] ?? 0;
+  return FIND[id].kind === 'trinket' && id !== 'owl' ? rank >= T.maxRank : rank > 0;
+};
+
+export function drawFind(odds: Odds, atLeastUncommon: boolean, found: Found, dice: Dice): FindId {
   let at = dice.next();
   let rarity: Rarity = 'common';
   for (const r of ['legendary', 'rare', 'uncommon'] as const) {
@@ -102,14 +114,18 @@ export function drawFind(odds: Odds, atLeastUncommon: boolean, dice: Dice): Find
     at -= odds[r];
   }
   if (rarity === 'common' && atLeastUncommon) rarity = 'uncommon';
-  return dice.pick(FINDS.filter((f) => f.rarity === rarity)).id;
+  return dice.pick(FINDS.filter((f) => f.rarity === rarity).flatMap((f) => Array<FindId>(spent(found, f.id) ? 1 : T.freshWeight).fill(f.id)));
 }
 
-/** The moths' gift: a common or uncommon decoration. */
-export function drawDecoration(dice: Dice): FindId {
+/** The moths' gift: a common or uncommon decoration, and a new one while any is missing. */
+export function drawDecoration(found: Found, dice: Dice): FindId {
   const { uncommon } = T.odds;
   const rarity: Rarity = dice.next() < uncommon ? 'uncommon' : 'common';
-  return dice.pick(FINDS.filter((f) => f.rarity === rarity && (f.kind === 'roof' || f.kind === 'trim'))).id;
+  const all = FINDS.filter((f) => f.kind === 'roof' || f.kind === 'trim');
+  const missing = all.filter((f) => !found[f.id]);
+  const pool = missing.length ? missing : all;
+  const wanted = pool.filter((f) => f.rarity === rarity);
+  return dice.pick(wanted.length ? wanted : pool).id;
 }
 
 export interface FindResult {

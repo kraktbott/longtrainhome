@@ -9,7 +9,12 @@ import { session } from './session';
 import { TopBar } from './TopBar';
 import { Tray } from './Tray';
 
+/** Whether focus was last moved with Tab, not by a click. */
+let viaTab = false;
+const clicked = () => { viaTab = false; };
+
 function onKey(event: KeyboardEvent): void {
+  if (event.key === 'Tab') viaTab = true;
   const target = event.target as HTMLElement;
   if (target.matches('textarea, select, input:not([type=checkbox])')) return;
   const { ui } = session;
@@ -56,7 +61,7 @@ function onKey(event: KeyboardEvent): void {
     case 'A': session.toggleAll(); break;
     case ' ':
       // Space presses a button reached by keyboard. One left focused by a click must not be pressed (or bought) again.
-      if (target.closest('input, label') || target.matches('button:focus-visible')) return;
+      if (target.closest('input, label') || (viaTab && target.closest('button'))) return;
       event.preventDefault();
       if (target instanceof HTMLButtonElement) target.blur();
       session.toggleRoutes();
@@ -96,12 +101,14 @@ function useScenePointer(): void {
     window.addEventListener('pointerup', up);
     window.addEventListener('wheel', wheel, { passive: false });
     window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', clicked, true);
     return () => {
       stage.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('wheel', wheel);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', clicked, true);
     };
   }, []);
 }

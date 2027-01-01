@@ -48,6 +48,9 @@ test('decorating a car raises charm, costs coins once, and survives a reload', a
   await expect(panel).toContainText('Aunt Violet');
   await panel.getByRole('button', { name: 'Copy look to all' }).click();
   await expect(page.getByTestId('charm')).toContainText('30');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('charm')).toContainText('6');
+  await panel.getByRole('button', { name: 'Copy look to all' }).click();
   await page.reload();
   await expect(page.getByTestId('charm')).toContainText('30');
   await expect(page.getByRole('button', { name: /^Aunt Violet, Tea Car/ })).toBeVisible();

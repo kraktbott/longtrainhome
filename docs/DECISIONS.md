@@ -2,6 +2,12 @@
 
 Newest first.
 
+- **2027-01-01. Encounters are decided 12 seconds after visitors arrive, not at once.** The review bought guard levels during an encounter and they were ignored. Now they count, and a trip has something to do in the middle.
+- **2027-01-01. A slot can only be bought when the train is full.** It was the first thing a newcomer could afford, and it did nothing for them.
+- **2027-01-01. Useless duplicates are three times rarer, and moths bring something missing.** In the review, 7 of 15 finds were repeats.
+- **2027-01-01. Different paints add 5 charm each.** Otherwise the best train wears one look ten times.
+- **2027-01-01. Space never presses a button that was clicked.** It bought the last item again. It still works after moving with Tab.
+- **2027-01-01. Neighbor labels sit above the cars.** They used to cover windows and decorations.
 - **2027-01-01. Encounter danger grows 21% a stop, not 12%.** At 12%, the simulator won every encounter with one guard, so guards were a one-time purchase. Now they need upgrades or a second guard.
 - **2027-01-01. Library base raised from 100 to 135.** With finds in play it had dropped under 3% of income.
 - **2027-01-01. A tie for the Lantern Moths goes to the car nearest the engine,** not a random one. The card promises the result in advance, so there can be no hidden dice.

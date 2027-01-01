@@ -5,8 +5,7 @@ import { blend } from './palette';
 
 /** Seconds on screen. They arrive, linger, then leave happy or with a little something. */
 const ENTER = 2.5;
-const LEAVE = 12;
-const GONE = 18;
+const LEAVING = 6;
 
 interface Visitor {
   readonly view: Container;
@@ -16,7 +15,7 @@ interface Visitor {
 }
 
 /** A small striped balloon with a basket. */
-function balloon(color: number, home: () => number, won: boolean, n: number): Visitor {
+function balloon(color: number, home: () => number, robbed: () => boolean, n: number): Visitor {
   const view = new Container();
   const halo = view.addChild(new Sprite(glow()));
   halo.anchor.set(0.5);
@@ -34,7 +33,7 @@ function balloon(color: number, home: () => number, won: boolean, n: number): Vi
   return {
     view, home,
     animate: (t, leaving) => {
-      crate.visible = leaving > 0 && !won;
+      crate.visible = leaving > 0 && robbed();
       view.rotation = Math.sin(t * 1.1 + n) * 0.08;
       view.x += Math.sin(t * 0.8 + n * 2) * 10 + (n - 0.5) * 24;
       view.y += Math.sin(t * 1.4 + n * 1.7) * 6;
@@ -110,12 +109,15 @@ export class Visit {
   readonly view = new Container();
   private readonly visitors: Visitor[];
   private age = 0;
+  /** Null until it is decided. */
+  private won: boolean | null = null;
+  private sinceSettled = 0;
 
-  constructor(kind: EncounterKind, homes: readonly (() => number)[], private readonly won: boolean) {
+  constructor(kind: EncounterKind, homes: readonly (() => number)[]) {
     const at = (i: number) => homes[i % Math.max(1, homes.length)] ?? (() => 0);
     switch (kind) {
       case 'bandits':
-        this.visitors = [0xf09c86, 0x8fa3e0, 0xf2c377, 0x9fcdb4].map((color, i) => balloon(color, at(i), won, Math.floor(i / 2)));
+        this.visitors = [0xf09c86, 0x8fa3e0, 0xf2c377, 0x9fcdb4].map((color, i) => balloon(color, at(i), () => this.won === false, Math.floor(i / 2)));
         break;
       case 'storm':
         this.visitors = Array.from({ length: Math.min(4, Math.max(1, Math.ceil(homes.length / 2))) }, (_, i) => storm(at(Math.floor((i + 0.5) * homes.length / Math.min(4, Math.max(1, Math.ceil(homes.length / 2))))), i));
@@ -127,18 +129,23 @@ export class Visit {
     for (const v of this.visitors) this.view.addChild(v.view);
   }
 
+  settle(won: boolean): void {
+    this.won = won;
+  }
+
   /** Returns false once everyone has gone. */
   update(dt: number, still: boolean): boolean {
     this.age += dt;
     const enter = 1 - Math.min(1, this.age / ENTER);
-    const leaving = Math.max(0, (this.age - LEAVE) / (GONE - LEAVE));
+    if (this.won !== null) this.sinceSettled += dt;
+    const leaving = Math.min(1, this.sinceSettled / LEAVING);
     const away = still ? 0 : enter * enter * 260 + leaving * leaving * 380;
     this.visitors.forEach((v, i) => {
       v.view.position.set(v.home() + (still ? 0 : (enter * enter * 220 - leaving * leaving * (this.won ? 260 : 120)) * (i % 2 ? 1 : 0.6)), -178 - away);
       v.animate(still ? i : this.age, leaving);
       v.view.alpha = Math.min(1, this.age / 1.2) * Math.min(1, (1 - leaving) * 2);
     });
-    return this.age < GONE;
+    return leaving < 1;
   }
 }
 

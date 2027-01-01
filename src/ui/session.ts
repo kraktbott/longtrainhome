@@ -269,7 +269,8 @@ export class Session {
           this.scene.celebrate(event.id, event.milestone ? 'big' : 'small');
           if (event.milestone) {
             const car = findCar(this.game, event.id);
-            this.toast(`Level ${event.milestone}!`, `${car ? CAR[car.kind].name : 'This car'} now earns double.`);
+            const name = car ? CAR[car.kind].name : 'This car';
+            this.toast(`Level ${event.milestone}!`, car?.kind === 'guard' ? 'Sturdier than ever.' : `${name} now earns double.`);
           }
           break;
         case 'discovered': {
@@ -299,12 +300,16 @@ export class Session {
         case 'rerolled':
         case 'renamed':
           break;
-        case 'encounter':
+        case 'visitors':
           this.scene.encounter(event.report);
           this.play('visitor');
-          this.play(event.report.won ? 'won' : 'lost', 12);
+          break;
+        case 'encounter':
+          this.scene.settleVisit(event.report.won);
+          this.play(event.report.won ? 'won' : 'lost');
           break;
         case 'arrived':
+          this.scene.endVisit();
           this.setUi({ arrival: event });
           this.play('arrive');
           this.play(FIND[event.find.id].rarity, 0.8);
@@ -435,6 +440,15 @@ export class Session {
     this.notify();
   }
 
+  private readonly hintsSince = new Map<string, number>();
+
+  /** Help fades after a while, so it never nags. */
+  hintIsFresh(hint: string, seconds = 40): boolean {
+    const since = this.hintsSince.get(hint) ?? performance.now();
+    this.hintsSince.set(hint, since);
+    return performance.now() - since < seconds * 1000;
+  }
+
   play(name: Effect, after = 0): void {
     this.sound.play(name, after);
   }
@@ -560,7 +574,7 @@ export class Session {
 
   undo(): void {
     if (!this.dispatch({ type: 'undo' })) return;
-    this.toast('Move undone', undefined, 2.5);
+    this.toast('Undone', undefined, 2.5);
   }
 
   togglePanel(panel: Panel): void {
@@ -568,10 +582,13 @@ export class Session {
   }
 
   openPanel(panel: Panel | null): void {
-    this.setUi({ panel, routes: false, scouting: null });
     // Decorating replaces the car panel, and starts with a car to dress.
     const { selected } = this.ui;
-    this.select(panel === 'decorate' && selected === null ? (this.game.train[0]?.id ?? null) : selected);
+    const before = this.ui.panel;
+    if (panel === 'decorate') this.select(selected ?? this.game.train[0]?.id ?? null);
+    else this.select(before === 'decorate' || panel === 'finds' || panel === 'notebook' ? null : selected);
+    this.setUi({ panel, routes: false, scouting: null });
+    this.scene.panelOpen = panel !== 'decorate' && this.ui.selected !== null;
   }
 
   /** Space, or the button at the top. */

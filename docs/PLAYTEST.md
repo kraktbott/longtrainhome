@@ -1,18 +1,20 @@
-# Playtest guide: milestone 1
+# Playtest guide: milestone 2
 
 **Play:** https://kraktbott.github.io/longtrainhome/
 
-This version is only the layout puzzle. No sound, encounters, finds, or decorating yet.
+Your milestone 1 train is still there. For the full first ten minutes, start over in Settings (export your save first if you want it back). Turn your sound on.
 
-## First 10–15 minutes
-Play normally from the start. Buy the Tea Car, then set off when the button appears. The Greenhouse arrives at the first stop, and that is when order starts to matter.
+## First 10–20 minutes
+1. Play normally through stop 4. Pick routes, open what you find, and dress up a car.
+2. From stop 3, try a Scenic or Wild route, once without a Guard Car and once with one. Watch the top of the screen halfway through the trip.
+3. After that, do whatever you feel like. That is the real test.
 
-## Then 5 minutes with a longer train
-Open https://kraktbott.github.io/longtrainhome/?dev=1 for a separate test save. Your real train is safe. Under "Test tools," press **All ten, to arrange** and see how high you can get coins per second. Two secret pairs are hiding there besides the Reading Nook.
+## A quick look further ahead
+https://kraktbott.github.io/longtrainhome/?dev=1 has a separate test save, so your real train is safe. Press **Dressed up**, then **Later in the day** about five times to see it at night.
 
 ## Questions
-1. Did you keep rearranging without being asked?
-2. Were you ever confused about why a number changed?
-3. While dragging, each slot shows its exact effect. Did that help, or did it solve the puzzle for you?
-4. The landscape is now painted, and the train has shading and a reflection. Does it feel right, or is it too much or too little?
+1. Did you want one more trip?
+2. Which play style did you drift toward: arranging, decorating, or hunting for finds?
+3. What did you ignore?
+4. How is the sound? It has been measured but no one has listened to it yet.
 5. Did it run smoothly on your computer?

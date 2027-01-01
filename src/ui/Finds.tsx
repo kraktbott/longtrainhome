@@ -36,6 +36,8 @@ function Detail() {
   const price = FIND_TUNING.dustPrice[find.rarity];
   const seats = seatsOn(game.train.length);
   const riding = find.kind === 'passenger' && aboard(game).includes(find.id);
+  // With every seat taken, the last to board gives theirs up.
+  const leaving = aboard(game).length >= seats ? aboard(game).at(-1) : undefined;
   return (
     <div className="find-detail">
       <FindArt id={find.id} size={56} />
@@ -51,7 +53,7 @@ function Detail() {
         )}
         {rank > 0 && find.kind === 'trinket' && <Carrier game={game} trinket={find.id} />}
         {rank > 0 && find.kind === 'passenger' && (seats > 0 || riding ? (
-          <button className={riding ? 'plain' : 'buy'} onClick={() => session.dispatch({ type: 'seat', passenger: find.id, on: !riding })}>{riding ? 'Aboard. Ask to step off' : 'Welcome aboard'}</button>
+          <button className={riding ? 'plain' : 'buy'} onClick={() => session.dispatch({ type: 'seat', passenger: find.id, on: !riding })}>{riding ? 'Aboard. Ask to step off' : leaving ? `Swap with the ${FIND[leaving].name}` : 'Welcome aboard'}</button>
         ) : <p className="note">Passengers need a seat. There is one for every five cars.</p>)}
         {rank > 0 && find.kind !== 'trinket' && find.kind !== 'passenger' && <button className="plain" onClick={() => session.openPanel('decorate')}>Open Decorate</button>}
       </div>

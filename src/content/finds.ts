@@ -66,6 +66,10 @@ export const FIND_TUNING = {
   carsPerSeat: 5,
   repaintShare: 0.25,
   paintCharm: 1,
+  /** For every different paint on the train after the first. */
+  paletteCharm: 5,
+  /** Within a rarity, anything that would not just turn to stardust is this much likelier. */
+  freshWeight: 3,
   /** The very first find, which leads into decorating. */
   first: 'boxes',
 } as const;

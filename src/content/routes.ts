@@ -69,6 +69,8 @@ export const ENCOUNTER_TUNING = {
   maxLoss: 0.5,
   /** How far into the trip it happens. */
   at: 0.5,
+  /** Visitors linger this long before it is decided, so there is time to rearrange. */
+  settleSeconds: 12,
   banditBonus: 0.5,
   /** Below this share of the danger, the card says "Likely loss" instead of "Risky". */
   riskyShare: 0.5,

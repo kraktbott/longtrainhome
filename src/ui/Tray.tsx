@@ -21,8 +21,8 @@ function Build() {
         <div className={`card slot-card ${isFull(game) ? 'wanted' : ''}`}>
           <div className="slot-art" aria-hidden="true">+</div>
           <h3>Extra slot</h3>
-          <p className="own">{game.train.length} of {game.slots} in use</p>
-          <button className="buy" disabled={game.coins < slot} onClick={() => session.dispatch({ type: 'buySlot' })} aria-label={`Buy an extra slot, ${formatCost(slot)} coins`}>
+          <p className="own">{full ? `${game.slots} in use` : `Fill ${game.slots - game.train.length === 1 ? 'the empty one' : `${game.slots - game.train.length} empty ones`} first`}</p>
+          <button className="buy" disabled={game.coins < slot || !full} onClick={() => session.dispatch({ type: 'buySlot' })} aria-label={`Buy an extra slot, ${formatCost(slot)} coins`}>
             <span className="num"><CoinIcon size={13} />{formatCost(slot)}</span>
           </button>
         </div>
@@ -121,7 +121,7 @@ function Notebook() {
       </section>
       <section>
         <h3>Variety</h3>
-        <p>Every different kind of car adds {formatPercent(TUNING.varietyPerType)} to the whole train. Guard Cars don’t count.</p>
+        <p>Every different kind of car after the first adds {formatPercent(TUNING.varietyPerType)} to the whole train. Guard Cars don’t count.</p>
         <h3>Keys</h3>
         <p className="keys"><kbd>←</kbd><kbd>→</kbd> pick a car · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move it · <kbd>U</kbd> upgrade · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> routes · <kbd>A</kbd> whole train</p>
       </section>
@@ -169,7 +169,7 @@ export function Tray() {
           </button>
         ))}
         <span className="gap" />
-        <button className="tab panel" disabled={game.history.length === 0} onClick={() => session.undo()}><UndoIcon />Undo move</button>
+        <button className="tab panel" disabled={game.history.length === 0} onClick={() => session.undo()}><UndoIcon />Undo</button>
         <button className="tab panel square" aria-label="Zoom out" onClick={() => session.zoomBy(0.8)}>−</button>
         <button className="tab panel square" aria-label="Zoom in" onClick={() => session.zoomBy(1.25)}>+</button>
         <button className="tab panel" aria-pressed={ui.showingAll} onClick={() => session.toggleAll()}>Whole train</button>

@@ -204,17 +204,21 @@ export class Scene {
     this.linkViews = next;
   }
 
-  /** Plays an encounter along the train. The result is already decided. */
+  /** Brings visitors to the train. They stay until `settleVisit`. */
   encounter(report: EncounterReport): void {
     this.endVisit();
     const homes = report.targets.map((id) => () => this.nodes.get(id)?.x ?? 0);
-    const actors = new Visit(report.kind, homes, report.won);
+    const actors = new Visit(report.kind, homes);
     this.visitLayer.addChild(actors.view);
     const shields = this.view.cars.filter((c) => c.kind === 'guard').map((c) => ({ sprite: this.visitLayer.addChildAt(shield(), 0), id: c.id }));
     this.visit = { actors, shields };
   }
 
-  private endVisit(): void {
+  settleVisit(won: boolean): void {
+    this.visit?.actors.settle(won);
+  }
+
+  endVisit(): void {
     this.visit?.actors.view.destroy({ children: true });
     for (const s of this.visit?.shields ?? []) s.sprite.destroy();
     this.visit = null;
@@ -468,6 +472,8 @@ export class Scene {
       if (held) {
         goalX = this.camera.x + (this.pointer.x - (this.width - this.right)) / this.camera.zoom;
         goalY = Math.min(-14, (this.pointer.y - this.railY + this.lift) / this.camera.zoom + 58);
+        // Over the storage area it follows all the way down.
+        if (this.view.cars.every((c) => c.id !== id)) goalY = (this.pointer.y - this.railY + this.lift) / this.camera.zoom + 58;
       } else if (node.leaving) {
         goalY = -60;
       } else {

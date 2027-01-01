@@ -36,8 +36,14 @@ describe('buying', () => {
   test('slots stop at the maximum', () => {
     const s = rich({ slots: 20 });
     expect(act(s, { type: 'buySlot' }).state).toBe(s);
-    expect(act(rich({ slots: 3, coins: 50 }), { type: 'buySlot' }).state).toMatchObject({ slots: 4, coins: 0 });
+    const full = { ...build(['tea', 'tea', 'tea']), slots: 3, coins: 50 };
+    expect(act(full, { type: 'buySlot' }).state).toMatchObject({ slots: 4, coins: 0 });
   });
+});
+
+test('a slot can’t be bought while one is empty', () => {
+  const s = rich({ slots: 3 });
+  expect(act(s, { type: 'buySlot' }).state).toBe(s);
 });
 
 describe('arranging', () => {

@@ -86,7 +86,7 @@ export function Decorate() {
       <section><h3>Trim</h3>{part('trim')}</section>
       <section className="charm">
         <h3><CharmIcon /> {charm} charm</h3>
-        <p className="note">Rare finds are <b>{charmBoost(charm).toFixed(2)}×</b> as likely. Charm can almost double them.</p>
+        <p className="note">Rare finds are <b>{charmBoost(charm).toFixed(2)}×</b> as likely. Different paints add charm, too.</p>
         <button className="plain" disabled={!car.look || !onTrain || copy > game.coins || game.train.length < 2} onClick={() => session.dispatch({ type: 'copyLook', id: car.id })}>
           Copy look to all{copy > 0 && <span className="num"> <CoinIcon size={12} /> {formatCost(copy)}</span>}
         </button>
