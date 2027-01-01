@@ -6,8 +6,8 @@ import { formatCost, formatDelta, formatPercent, formatRate } from '../core/form
 import { isFull, isUnlocked, ownedCount, previewStore, priceOf } from '../core/game';
 import { Decorate } from './Decorate';
 import { carName, Finds } from './Finds';
-import { BookIcon, BrushIcon, BuildIcon, GiftIcon, CoinIcon, LockIcon, StorageIcon, TypeTag, UndoIcon } from './icons';
-import { session, useGame, type Panel } from './session';
+import { BookIcon, BrushIcon, BuildIcon, GiftIcon, CoinIcon, LockIcon, StorageIcon, TypeTag, UndoIcon, WholeIcon } from './icons';
+import { session, TOUCH, useGame, type Panel } from './session';
 
 function Build() {
   const { game, ui } = useGame();
@@ -71,7 +71,7 @@ function Build() {
 function Storage() {
   const { game, ui } = useGame();
   if (game.storage.length === 0) {
-    return <p className="empty">Nothing in storage. Drag a car down here to take it off the train. It keeps its level, and moving it is always free.</p>;
+    return <p className="empty">Nothing in storage. {TOUCH ? 'Hold a car, then drag it' : 'Drag a car'} down here to take it off the train. It keeps its level, and moving it is always free.</p>;
   }
   return (
     <div className="cards" data-testid="storage">
@@ -122,8 +122,8 @@ function Notebook() {
       <section>
         <h3>Variety</h3>
         <p>Every different kind of car after the first adds {formatPercent(TUNING.varietyPerType)} to the whole train. Guard Cars don’t count.</p>
-        <h3>Keys</h3>
-        <p className="keys"><kbd>←</kbd><kbd>→</kbd> pick a car · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move it · <kbd>U</kbd> upgrade · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> routes · <kbd>A</kbd> whole train</p>
+        <h3>{TOUCH ? 'Touch' : 'Keys'}</h3>
+        {TOUCH ? <p>Swipe to look along the train. Hold a car, then move it. Pull a card up from Build to choose its place. Pinch to zoom.</p> : <p className="keys"><kbd>←</kbd><kbd>→</kbd> pick a car · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move it · <kbd>U</kbd> upgrade · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> routes · <kbd>A</kbd> whole train</p>}
       </section>
     </div>
   );
@@ -141,16 +141,14 @@ export function Tray() {
   const { game, ui } = useGame();
   const { drag } = ui;
   if (ui.routes && !game.trip && !drag) return null;
-  if (drag) {
-    const fromTrain = 'id' in drag.source && game.train.some((c) => c.id === drag.car.id);
-    return (
-      <div className={`drop-area ${drag.over === null ? 'over' : ''}`} data-testid="drop-area">
-        {fromTrain ? `Drop here to put it in storage (${formatDelta(previewStore(game, drag.car.id))})` : 'Drop here to cancel'}
-      </div>
-    );
-  }
+  const fromTrain = drag !== null && 'id' in drag.source && game.train.some((c) => c.id === drag.car.id);
   return (
-    <footer className={`tray ${ui.selected === null || ui.panel === 'decorate' ? '' : 'beside'}`}>
+    <>
+      {drag && <div className={`drop-area ${drag.over === null ? 'over' : ''}`} data-testid="drop-area">
+        {fromTrain ? `Drop here to put it in storage (${formatDelta(previewStore(game, drag.car.id))})` : 'Drop here to cancel'}
+      </div>}
+    {/* Hidden rather than removed: a phone stops following a finger when the thing it pressed goes away. */}
+    <footer className={`tray ${ui.selected === null || ui.panel === 'decorate' ? '' : 'beside'} ${drag ? 'away' : ''}`}>
       {ui.panel && (
         <div className="tray-panel panel" role="region" aria-label={TABS.find((t) => t.id === ui.panel)?.name}>
           {ui.panel === 'build' && <Build />}
@@ -169,11 +167,12 @@ export function Tray() {
           </button>
         ))}
         <span className="gap" />
-        <button className="tab panel" disabled={game.history.length === 0} onClick={() => session.undo()}><UndoIcon />Undo</button>
-        <button className="tab panel square" aria-label="Zoom out" onClick={() => session.zoomBy(0.8)}>−</button>
-        <button className="tab panel square" aria-label="Zoom in" onClick={() => session.zoomBy(1.25)}>+</button>
-        <button className="tab panel" aria-pressed={ui.showingAll} onClick={() => session.toggleAll()}>Whole train</button>
+        <button className="tab panel tool undo" disabled={game.history.length === 0} onClick={() => session.undo()}><UndoIcon /><span>Undo</span></button>
+        <button className="tab panel square zoom" aria-label="Zoom out" onClick={() => session.zoomBy(0.8)}>−</button>
+        <button className="tab panel square zoom" aria-label="Zoom in" onClick={() => session.zoomBy(1.25)}>+</button>
+        <button className="tab panel tool whole" aria-pressed={ui.showingAll} onClick={() => session.toggleAll()}><WholeIcon /><span>Whole train</span></button>
       </nav>
     </footer>
+    </>
   );
 }

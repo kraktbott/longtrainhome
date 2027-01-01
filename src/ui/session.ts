@@ -73,8 +73,15 @@ const SOUND_KEY = 'long-train-home.sound';
 const MOTION_KEY = 'long-train-home.reduced-motion';
 const SAVE_EVERY = 10;
 const DRAG_THRESHOLD = 6;
+/** Fingers wobble more than a mouse does. */
+const TOUCH_THRESHOLD = 10;
 /** Pointers this close to the bottom edge are over the "store" area. */
-export const DROP_AREA = 132;
+const DROP_AREA = 132;
+/** How long a finger rests on a car before the car lifts. */
+const HOLD_MS = 280;
+
+/** True on phones and tablets, where nothing can be hovered and there are no keys. */
+export const TOUCH = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
 const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 
@@ -94,7 +101,10 @@ export class Session {
   private sinceNotify = 0;
   private sinceSave = 0;
   private counter = 0;
-  private pressed: { source: Source; x: number; y: number } | null = null;
+  private pressed: { source: Source; x: number; y: number; touch: boolean } | null = null;
+  private holdTimer = 0;
+  /** Where a finger that is swiping the train along was last seen. */
+  private swipeX: number | null = null;
   private justDragged = false;
   /** Whether the scene has been told about the current drag. */
   private aimed = false;
@@ -145,7 +155,8 @@ export class Session {
       if (document.hidden) this.leave();
       else this.returnFromHidden();
     });
-    for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, () => this.sound.wake(), { once: true });
+    // Phones only allow sound once a finger lifts.
+    for (const kind of ['pointerdown', 'pointerup', 'click', 'keydown'] as const) window.addEventListener(kind, () => this.sound.wake());
     window.addEventListener('click', (e) => {
       if (e.target instanceof Element && e.target.closest('.tab, .plain, .close, .find-tile, .round, .trip-ready')) this.play('press');
     });
@@ -185,6 +196,7 @@ export class Session {
   setUi(patch: Partial<Ui>): void {
     this.snapshot = { ...this.snapshot, ui: { ...this.ui, ...patch } };
     this.scene.raised = this.ui.routes;
+    this.scene.sheetOpen = this.ui.panel !== null || this.ui.selected !== null;
     this.notify();
   }
 
@@ -473,10 +485,17 @@ export class Session {
   }
 
   /** Call from pointerdown on anything that can be dragged. A drag starts once the pointer moves. */
-  press(source: Source, event: { button: number; clientX: number; clientY: number }): void {
-    if (event.button !== 0) return;
+  press(source: Source, event: { button: number; clientX: number; clientY: number; pointerType: string; isPrimary: boolean }): void {
+    if (event.button !== 0 || !event.isPrimary) return;
     this.justDragged = false;
-    this.pressed = { source, x: event.clientX, y: event.clientY };
+    const touch = event.pointerType === 'touch';
+    this.pressed = { source, x: event.clientX, y: event.clientY, touch };
+    window.clearTimeout(this.holdTimer);
+    // Resting a finger on a car lifts it. Cards in the tray lift when pulled upward instead, because swiping them scrolls.
+    if (touch && this.onTrain(source)) {
+      this.scene.movePointer(event.clientX, event.clientY);
+      this.holdTimer = window.setTimeout(() => this.lift(), HOLD_MS);
+    }
   }
 
   /** True right after a drag, so the click that ends it can be ignored. */
@@ -486,25 +505,51 @@ export class Session {
     return was;
   }
 
+  private onTrain(source: Source): boolean {
+    return 'id' in source && this.game.train.some((c) => c.id === source.id);
+  }
+
   private canDrag(source: Source): boolean {
     if ('id' in source) return true;
     return isUnlocked(this.game, source.buy) && priceOf(this.game, source.buy) <= this.game.coins;
   }
 
+  /** Starts dragging whatever is pressed. */
+  private lift(): void {
+    const { pressed } = this;
+    if (!pressed || this.ui.drag) return;
+    const { source } = pressed;
+    const car: Car | null = 'id' in source ? findCar(this.game, source.id) : { id: this.game.nextId, kind: source.buy, level: 1 };
+    if (!car || !this.canDrag(source)) {
+      this.pressed = null;
+      return;
+    }
+    this.setUi({ drag: { source, car, placements: previewPlacements(this.game, source), over: null }, hovered: null, settings: false });
+    this.aimed = false;
+    this.aim();
+  }
+
   private pointerMove(event: PointerEvent): void {
+    if (!event.isPrimary) return;
+    if (this.swipeX !== null) {
+      this.scene.panBy(event.clientX - this.swipeX);
+      this.swipeX = event.clientX;
+      return;
+    }
     this.scene.movePointer(event.clientX, event.clientY);
     const { pressed } = this;
     if (pressed && !this.ui.drag) {
-      if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_THRESHOLD) return;
-      if (!this.canDrag(pressed.source)) {
+      const dx = event.clientX - pressed.x;
+      const dy = event.clientY - pressed.y;
+      if (Math.hypot(dx, dy) < (pressed.touch ? TOUCH_THRESHOLD : DRAG_THRESHOLD)) return;
+      window.clearTimeout(this.holdTimer);
+      if (pressed.touch && Math.abs(dx) > Math.abs(dy)) {
+        // A sideways swipe scrolls: the browser moves the tray, and we move the train.
+        if (this.onTrain(pressed.source)) this.swipeX = event.clientX;
         this.pressed = null;
         return;
       }
-      const { source } = pressed;
-      const car: Car | null = 'id' in source ? findCar(this.game, source.id) : { id: this.game.nextId, kind: source.buy, level: 1 };
-      if (!car) return;
-      this.setUi({ drag: { source, car, placements: previewPlacements(this.game, source), over: null }, hovered: null, settings: false });
-      this.aimed = false;
+      this.lift();
     }
     this.aim();
   }
@@ -514,22 +559,30 @@ export class Session {
     const { drag } = this.ui;
     if (!drag) return;
     const { x, y } = this.scene.pointerPosition;
-    const over = y > window.innerHeight - DROP_AREA ? null : this.scene.slotAt(x, drag.placements.length);
+    const over = y > window.innerHeight - Math.min(DROP_AREA, window.innerHeight * 0.28) ? null : this.scene.slotAt(x, drag.placements.length);
     if (over === drag.over && this.aimed) return;
     this.aimed = true;
     this.setUi({ drag: { ...drag, over } });
     this.showTrain();
   }
 
+  /** The click that follows a release arrives before the timeout. */
+  private ignoreClick(): void {
+    this.justDragged = true;
+    setTimeout(() => { this.justDragged = false; }, 0);
+  }
+
   private pointerUp(event: PointerEvent): void {
+    if (!event.isPrimary) return;
+    window.clearTimeout(this.holdTimer);
+    if (this.swipeX !== null) this.ignoreClick();
+    this.swipeX = null;
     // Letting go outside the window means "never mind".
     if (event.clientX < 0 || event.clientY < 0 || event.clientX > window.innerWidth || event.clientY > window.innerHeight) this.cancelDrag();
     this.pressed = null;
     const { drag } = this.ui;
     if (!drag) return;
-    this.justDragged = true;
-    // The click that follows this release arrives before the timeout.
-    setTimeout(() => { this.justDragged = false; }, 0);
+    this.ignoreClick();
     this.setUi({ drag: null });
     const fromTrain = 'id' in drag.source && this.game.train.some((c) => c.id === drag.car.id);
     if (drag.over !== null) this.dispatch({ type: 'place', source: drag.source, index: drag.over });
@@ -538,6 +591,8 @@ export class Session {
   }
 
   cancelDrag(): void {
+    window.clearTimeout(this.holdTimer);
+    this.swipeX = null;
     this.pressed = null;
     if (!this.ui.drag) return;
     this.setUi({ drag: null });

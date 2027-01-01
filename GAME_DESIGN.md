@@ -12,7 +12,7 @@ You run a cozy train that never stops growing. It starts as an engine and one te
 
 | Decision 🔒 | Choice |
 | --- | --- |
-| Platform | Desktop web browser, mouse first |
+| Platform | Desktop web browser, mouse first. Also playable in a phone browser (Connor, January 1, 2027) |
 | View | 2D side view, clean interface |
 | Art | Simple shapes and good lighting, all made in code |
 | Sound | Music and effects, all generated in code |
@@ -351,7 +351,8 @@ Keep records in the save in a simple format so a leaderboard can be added later.
 | Esc | Close the current panel |
 
 - Upgrade buttons offer ×1, ×10, and Max, and always show the cost and gain.
-- The layout must work from 1280×720 to 2560×1440. Below 1024 pixels wide, show a friendly "best on a bigger screen" note.
+- The layout must work from 1280×720 to 2560×1440. Desktop comes first.
+- **Phones:** the same game and the same save format, rearranged to fit, down to about 360 pixels wide, upright or sideways. Panels open below the train, which moves up to stay in view. Tap to select. Swipe to look along the train. Hold a car to lift it. Pull a card up from Build to place it. Pinch to zoom.
 - Do not rely on color alone. Keep text contrast at 4.5:1 or better. All menus must work by keyboard.
 
 ---
@@ -497,4 +498,4 @@ Try these before inventing new systems, in this order:
 
 ## 16. Out of scope for version one
 
-Accounts, databases, leaderboards, visiting, trading, phones, translations, purchases, analytics, region 2 content, and any art or audio files made by other people, except fonts with open licenses.
+Accounts, databases, leaderboards, visiting, trading, phone apps, translations, purchases, analytics, region 2 content, and any art or audio files made by other people, except fonts with open licenses.

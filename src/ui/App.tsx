@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Arrival, EncounterBanner } from './Arrival';
 import { CarPanel } from './CarPanel';
 import { Dialogs } from './Dialogs';
@@ -76,17 +76,39 @@ function useScenePointer(): void {
     if (!stage) return undefined;
     let last: number | null = null;
     let moved = 0;
-    const down = (e: PointerEvent) => { if (e.button === 0) { last = e.clientX; moved = 0; } };
+    /** Fingers on the background. Two of them zoom. */
+    const fingers = new Map<number, { x: number; y: number }>();
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size < 2) { last = e.clientX; moved = 0; }
+    };
+    const pinch = (e: PointerEvent): boolean => {
+      if (fingers.size !== 2 || !fingers.has(e.pointerId)) return false;
+      const spread = () => {
+        const [a, b] = [...fingers.values()];
+        return a && b ? { size: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 } : { size: 20, x: 0 };
+      };
+      const before = spread();
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const after = spread();
+      session.zoomBy(after.size / before.size, after.x);
+      last = null;
+      return true;
+    };
     const move = (e: PointerEvent) => {
+      if (pinch(e)) return;
       if (last === null) return;
       session.scene.panBy(e.clientX - last);
       moved += Math.abs(e.clientX - last);
       last = e.clientX;
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId);
       if (last !== null && moved < 5 && session.ui.panel !== 'decorate') session.select(null);
       last = null;
     };
+    const cancel = (e: PointerEvent) => { fingers.delete(e.pointerId); last = null; };
     const wheel = (e: WheelEvent) => {
       if (e.target instanceof Element && e.target.closest('.panel, .dev')) {
         if (e.ctrlKey) e.preventDefault();
@@ -99,6 +121,7 @@ function useScenePointer(): void {
     stage.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
     window.addEventListener('wheel', wheel, { passive: false });
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', clicked, true);
@@ -106,23 +129,12 @@ function useScenePointer(): void {
       stage.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('wheel', wheel);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', clicked, true);
     };
   }, []);
-}
-
-function SmallScreen() {
-  const [closed, setClosed] = useState(false);
-  if (closed) return null;
-  return (
-    <div className="small-screen">
-      <h2>Long Train Home is best on a bigger screen</h2>
-      <p>Long trains need room. Try a computer, or make this window wider.</p>
-      <button className="buy" onClick={() => setClosed(true)}>Play anyway</button>
-    </div>
-  );
 }
 
 export function App() {
@@ -139,7 +151,6 @@ export function App() {
       <TooltipLayer />
       <Dialogs />
       {session.dev && <DevPanel />}
-      <SmallScreen />
     </>
   );
 }
