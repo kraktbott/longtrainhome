@@ -86,7 +86,9 @@ for (const [width, height] of [[360, 560], [390, 664], [667, 331], [844, 390], [
     await page.setViewportSize({ width, height });
     const fits = async (selector: string) => {
       await expect(page.locator(selector).first()).toBeVisible();
-      await page.waitForTimeout(350);
+      // Panels slide in, so measure them once they have arrived. The glow on the route button never ends.
+      await page.locator(selector).evaluateAll((list) => Promise.all(list.flatMap((el) => el.getAnimations())
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
       for (const box of await page.locator(selector).evaluateAll((list) => list.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
         expect(box.left, selector).toBeGreaterThanOrEqual(0);
         expect(box.top, selector).toBeGreaterThanOrEqual(0);
