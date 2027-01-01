@@ -89,7 +89,8 @@ const browser = await chromium.launch({
 });
 // The large size is slow to draw here, so by default it covers only the states where layout can differ.
 const alsoLarge = ['new-game', 'five-selected', 'ten-build', 'twenty-cars', 'drag', 'notebook'];
-const jobs = Object.keys(states).filter(wanted).flatMap((n) => [
+// `small` as the second argument takes the smallest supported window instead.
+const jobs = process.argv[3] === 'small' ? Object.keys(states).filter(wanted).map((n) => [n, 1024, 640] as const) : Object.keys(states).filter(wanted).flatMap((n) => [
   [n, 1280, 720] as const,
   ...(process.argv[3] === 'large' || alsoLarge.includes(n) ? [[n, 1920, 1080] as const] : []),
 ]);

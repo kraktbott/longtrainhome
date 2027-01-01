@@ -142,6 +142,9 @@ test('upgrades and slots', async ({ page }) => {
   await page.keyboard.press('u');
   await expect(page.getByTestId('toast').first()).toContainText('Level 25');
   await page.keyboard.press('Escape');
+  // A slot is only for sale once the train is full.
+  await expect(page.getByRole('button', { name: /^Buy an extra slot/ })).toBeDisabled();
+  await buy(page, 'Tea Car').click();
   await page.getByRole('button', { name: /^Buy an extra slot/ }).click();
-  await expect(page.getByTestId('build')).toContainText('5 of 7 in use');
+  await expect(page.getByTestId('build')).toContainText('Fill the empty one first');
 });

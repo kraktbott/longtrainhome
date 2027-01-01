@@ -3,7 +3,8 @@ import { FIND, FINDS, type TrinketId } from '../content/finds';
 import { nextMilestone } from '../core/economy';
 import { trinketFits } from '../core/finds';
 import { TUNING } from '../content/tuning';
-import { formatCost, formatDelta } from '../core/format';
+import { guardPower } from '../core/encounter';
+import { formatCost, formatDelta, formatNumber } from '../core/format';
 import { findCar, isFull, previewUpgrade, type Car } from '../core/game';
 import { Breakdown } from './Breakdown';
 import { carName } from './Finds';
@@ -63,7 +64,7 @@ export function CarPanel() {
             >
               <b>{name}</b>
               <span className="num"><CoinIcon size={13} />{quote.levels > 0 ? formatCost(quote.cost) : '—'}</span>
-              <small className="num">{quote.levels > 0 && spec.base > 0 && !stored ? formatDelta(quote.delta) : ' '}</small>
+              <small className="num">{quote.levels > 0 && car.kind === 'guard' ? `+${formatNumber(guardPower(car.level + quote.levels) - guardPower(car.level))}` : quote.levels > 0 && !stored ? formatDelta(quote.delta) : ' '}</small>
             </button>
           );
         })}

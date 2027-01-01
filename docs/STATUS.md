@@ -1,6 +1,6 @@
 # Status
 
-**Milestone 2: Is the loop fun?** Features are in. Polish, fresh-eyes review, and the gate are next. Milestone 1 was approved on 2027-01-01.
+**Milestone 2: Is the loop fun?** Features are in and the fresh-eyes findings are fixed. Final gate next. Milestone 1 was approved on 2027-01-01.
 
 ## Works
 - Everything from milestone 1
@@ -11,15 +11,17 @@
 - Version 1 saves are upgraded to version 2 on load
 
 ## Next
-1. Fresh-save pass over the first ten minutes
-2. Feel, clarity, and looks pass
-3. Fresh-eyes review and fixes
-4. Full gate and `docs/PLAYTEST.md`
+1. Final gate, then Connor's playtest. See `docs/PLAYTEST.md`
+2. Milestone 3: region gate, postcards, records, stamps, performance, accessibility
 
 ## Known problems
 - Sound has been measured but never heard by a person.
+- From stop 4 on, every trip lasts 3 minutes, and new cars are far apart (stops 7, 11, 16, 22). The middle may feel repetitive.
+- The first three route choices differ only in scenery, as designed.
+- Cargo is small next to ordinary income over the same trip.
+- The simulated optimizer wins every encounter it prepares for, so guards may turn out too strong.
 - Real frame rate, and the cost of glass blur and the reflection, haven't been measured on a normal computer. `?quality=low` turns blur and the reflection off.
 - Tested only in Chrome. Firefox and Safari are untested.
 
 ## Needs Connor
-- Nothing right now
+- The playtest, on his own computer, with sound on

@@ -67,9 +67,9 @@ function LinkLabels() {
     if (!a || !b || link.kind === 'none') return null;
     const flash = ui.flashes.find((f) => (f.a === a.id && f.b === b.id) || (f.a === b.id && f.b === a.id));
     return (
-      <Pin key={`${a.id}-${b.id}`} at={between(a.id, b.id, flash ? 128 : 48)}>
+      <Pin key={`${a.id}-${b.id}`} at={between(a.id, b.id, flash ? 128 : 108)}>
         <div className={`link-label num ${link.kind} ${flash ? 'fresh' : tight ? 'tight' : ''}`} data-testid="link">
-          {flash && <em>{flash.text}</em>}{tight && !flash ? formatPercent(link.effect).replace('%', '') : formatPercent(link.effect)}{flash && <small> each</small>}
+          {flash && <em>{flash.text}</em>}{tight && !flash ? formatPercent(link.effect) : formatPercent(link.effect)}{flash && <small> each</small>}
         </div>
       </Pin>
     );

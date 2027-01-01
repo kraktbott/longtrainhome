@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Matrix, RenderTexture, Sprite, TilingSprite } from 'pixi.js';
 import { CARS, type CarKind } from '../content/cars';
+import type { PassengerId } from '../content/finds';
 import type { SceneryId } from '../content/routes';
 import type { Link } from '../core/economy';
 import type { EncounterReport } from '../core/encounter';
@@ -24,7 +25,8 @@ export interface TrainView {
   /** Where the trip goes, or null on the Slow Line. */
   readonly place: SceneryId | null;
   readonly moonlight: boolean;
-  readonly fox: boolean;
+  /** Passengers aboard, who ride in the engine. */
+  readonly riders: readonly PassengerId[];
 }
 
 interface Node {
@@ -87,7 +89,7 @@ export class Scene {
   private readonly emptySlots: Container[] = [];
   private linkViews: { view: Container; a: number; b: number; age: number; key: string }[] = [];
   private puffs: Puff[] = [];
-  private view: TrainView = { cars: [], links: [], slots: 0, held: null, travelling: false, place: null, moonlight: false, fox: false };
+  private view: TrainView = { cars: [], links: [], slots: 0, held: null, travelling: false, place: null, moonlight: false, riders: [] };
   private readonly frameCallbacks: ((dt: number) => void)[] = [];
   private time = 0;
   private roll = 0;
@@ -163,10 +165,10 @@ export class Scene {
     }
     for (const [id, node] of this.nodes) if (!wanted.has(id)) node.leaving = true;
 
-    const engineDress = `${view.moonlight} ${view.fox}`;
+    const engineDress = `${view.moonlight} ${view.riders.join()}`;
     if (engineDress !== this.engineDress) {
       this.engineDress = engineDress;
-      const next = createEngine(view.moonlight, view.fox);
+      const next = createEngine(view.moonlight, view.riders);
       this.world.addChildAt(next.root, this.world.getChildIndex(this.engine.root));
       this.engine.root.destroy({ children: true });
       this.engine = next;
@@ -202,17 +204,21 @@ export class Scene {
     this.linkViews = next;
   }
 
-  /** Plays an encounter along the train. The result is already decided. */
+  /** Brings visitors to the train. They stay until `settleVisit`. */
   encounter(report: EncounterReport): void {
     this.endVisit();
     const homes = report.targets.map((id) => () => this.nodes.get(id)?.x ?? 0);
-    const actors = new Visit(report.kind, homes, report.won);
+    const actors = new Visit(report.kind, homes);
     this.visitLayer.addChild(actors.view);
     const shields = this.view.cars.filter((c) => c.kind === 'guard').map((c) => ({ sprite: this.visitLayer.addChildAt(shield(), 0), id: c.id }));
     this.visit = { actors, shields };
   }
 
-  private endVisit(): void {
+  settleVisit(won: boolean): void {
+    this.visit?.actors.settle(won);
+  }
+
+  endVisit(): void {
     this.visit?.actors.view.destroy({ children: true });
     for (const s of this.visit?.shields ?? []) s.sprite.destroy();
     this.visit = null;
@@ -466,6 +472,8 @@ export class Scene {
       if (held) {
         goalX = this.camera.x + (this.pointer.x - (this.width - this.right)) / this.camera.zoom;
         goalY = Math.min(-14, (this.pointer.y - this.railY + this.lift) / this.camera.zoom + 58);
+        // Over the storage area it follows all the way down.
+        if (this.view.cars.every((c) => c.id !== id)) goalY = (this.pointer.y - this.railY + this.lift) / this.camera.zoom + 58;
       } else if (node.leaving) {
         goalY = -60;
       } else {

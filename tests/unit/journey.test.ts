@@ -4,7 +4,7 @@ import { FIND, FIND_TUNING, FINDS, type FindId, type Rarity } from '../../src/co
 import type { EncounterKind, RouteKind } from '../../src/content/routes';
 import { trainReport } from '../../src/core/economy';
 import { dangerAt, forecast, guardPower, meet, protection } from '../../src/core/encounter';
-import { aboard, carCharm, charmBoost, collect, drawFind, EMPTY_COLLECTION, findOdds, totalCharm, type Collection } from '../../src/core/finds';
+import { aboard, carCharm, charmBoost, collect, drawDecoration, drawFind, EMPTY_COLLECTION, findOdds, totalCharm, type Collection } from '../../src/core/finds';
 import {
   act, applyAway, awayCap, cargoNow, cargoOn, copyLookCost, newGame, rateOf, repaintCost, scout, tick,
   type Action, type Car, type GameEvent, type GameState,
@@ -19,8 +19,9 @@ const game = (train: Car[], over: Partial<GameState> = {}): GameState =>
 const run = (state: GameState, ...actions: Action[]): GameState => actions.reduce((s, a) => act(s, a).state, state);
 const travel = (state: GameState, kind: RouteKind, encounter: EncounterKind | null): { half: GameState; end: GameState; events: readonly GameEvent[] } => {
   const ready = { ...state, routes: [{ kind, scenery: 'poppies' as const, encounter }] };
-  const half = tick(act(ready, { type: 'startTrip' }).state, 90, 1).state;
-  const { state: end, events } = tick(half, 90, 2);
+  // The encounter begins at 90 seconds and is decided 12 seconds later.
+  const half = tick(tick(act(ready, { type: 'startTrip' }).state, 90, 1).state, 12, 1).state;
+  const { state: end, events } = tick(half, 78, 2);
   return { half, end, events };
 };
 const arrival = (events: readonly GameEvent[]) => events.find((e) => e.type === 'arrived');
@@ -42,6 +43,13 @@ describe('route cards', () => {
     expect(first.state.routes.map((r) => r.kind)).toEqual(s.routes.map((r) => r.kind));
     expect(first.state.routes).not.toEqual(s.routes);
     expect(act(first.state, { type: 'reroll' }).events).toEqual([]);
+    for (let seed = 1; seed < 100; seed += 1) {
+      const shuffled = act({ ...s, seed }, { type: 'reroll' }).state.routes;
+      shuffled.forEach((r, i) => {
+        expect(r.scenery).not.toBe(s.routes[i]?.scenery);
+        if (r.encounter) expect(r.encounter).not.toBe(s.routes[i]?.encounter);
+      });
+    }
     expect(travel(first.state, 'gentle', null).end.rerolled).toBe(false);
   });
   test('the same save always gives the same trip', () => {
@@ -87,6 +95,16 @@ describe('encounters', () => {
     expect(events.map((e) => e.type)).toEqual(['arrived']);
     expect(half.stats.encountersLost).toBe(1);
   });
+  test('guards moved or upgraded while visitors linger still count', () => {
+    const start = act({ ...game(cars('tea', 'guard')), routes: [{ kind: 'scenic', scenery: 'poppies', encounter: 'storm' }] }, { type: 'startTrip' }).state;
+    const { state: here, events } = tick(start, 90, 1);
+    expect(events).toMatchObject([{ type: 'visitors', report: { won: false } }]);
+    const ready = act(here, { type: 'upgrade', id: 2, count: 10 }).state;
+    const { state: after, events: result } = tick(ready, 12, 1);
+    expect(result).toMatchObject([{ type: 'encounter', report: { won: true } }]);
+    expect(after.stats).toMatchObject({ encountersWon: 1, encountersLost: 0 });
+    expect(tick(after, 20, 1).events).toEqual([]);
+  });
   test('cargo: Gentle, Wild, a loss, and the bandits’ tip', () => {
     const weak = game(cars('tea'));
     const strong = game(cars('tea', { kind: 'guard', level: 60 }));
@@ -122,13 +140,22 @@ describe('find odds', () => {
     const n = 60_000;
     const seen: Partial<Record<FindId, number>> = {};
     for (let i = 0; i < n; i += 1) {
-      const id = drawFind(odds, false, dice);
+      const id = drawFind(odds, false, {}, dice);
       seen[id] = (seen[id] ?? 0) + 1;
     }
     for (const f of FINDS) {
       const expected = odds[f.rarity] / FINDS.filter((x) => x.rarity === f.rarity).length;
       expect(Math.abs((seen[f.id] ?? 0) / n - expected)).toBeLessThan(4 * Math.sqrt(expected / n));
     }
+  });
+  test('finds that would only become stardust are three times rarer than the rest', () => {
+    const dice = new Dice(9);
+    let owned = 0;
+    for (let i = 0; i < 20_000; i += 1) if (drawFind({ common: 0, uncommon: 1, rare: 0, legendary: 0 }, false, { copper: 1 }, dice) === 'copper') owned += 1;
+    expect(owned / 20_000).toBeCloseTo(1 / 10, 1);
+  });
+  test('the moths bring something new while they can', () => {
+    for (let seed = 1; seed < 50; seed += 1) expect(drawDecoration({ boxes: 1, lanterns: 1, copper: 1 }, new Dice(seed))).toBe('snowglobe');
   });
   test('a legendary is certain after 59 trips without one', () => {
     expect(findOdds(1, 0, 58).legendary).toBe(0.01);
@@ -247,4 +274,16 @@ test('every rarity has a price above its duplicate value', () => {
 test('cargo shown mid-trip matches what arrival pays', () => {
   const { half, events } = travel(game(cars('tea', 'guard')), 'wild', 'bandits');
   expect(arrival(events)?.cargo).toBeCloseTo(cargoNow(half));
+});
+
+test('undo gives every car back its look after copying one to all', () => {
+  const s = run(game(cars('tea', 'sleeper', 'tea'), { collection: found('boxes') }), { type: 'decorate', id: 1, look: { paint: 'plum' } }, { type: 'decorate', id: 2, look: { paint: 'sky', trim: 'boxes' } });
+  const copied = run(s, { type: 'copyLook', id: 1 });
+  expect(copied.train.map((c) => c.look?.paint)).toEqual(['plum', 'plum', 'plum']);
+  expect(run(copied, { type: 'undo' }).train.map((c) => c.look)).toEqual(s.train.map((c) => c.look));
+});
+
+test('each different paint after the first adds charm', () => {
+  const s = run(game(cars('tea', 'sleeper', 'tea')), ...([1, 2, 3] as const).map((id): Action => ({ type: 'decorate', id, look: { paint: id === 3 ? 'plum' : id === 2 ? 'sky' : 'plum' } })));
+  expect(totalCharm(s)).toBe(3 + 5);
 });

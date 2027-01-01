@@ -31,7 +31,7 @@ function Trip() {
         </div>
         {ahead
           ? <small>{ENCOUNTER[ahead.kind].name} ahead <ForecastTag value={forecast(ahead)} /></small>
-          : <small>{next?.unlockStop === nextStop ? `The ${next.name} is waiting there` : `Cargo pays ${formatNumber(cargoNow(game))}`}</small>}
+          : <small>{next?.unlockStop === nextStop ? `The ${next.name} is waiting there` : `Cargo pays ${formatNumber(cargoNow(game))}${encounter && !encounter.won ? ' after losses' : ''}`}</small>}
       </div>
     );
   }
@@ -52,6 +52,7 @@ export function TopBar() {
   return (
     <header className="top">
       <div className="purse panel" tabIndex={0} aria-describedby="rate-why">
+        {game.trainName && <p className="train-name">{game.trainName}</p>}
         <div className="coins"><CoinIcon size={24} /><b className="num" data-testid="coins">{formatNumber(game.coins)}</b></div>
         <div className="rate">
           <span className="num" data-testid="rate">{formatRate(report.total)}/s</span>

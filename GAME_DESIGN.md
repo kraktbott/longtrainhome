@@ -251,6 +251,8 @@ A Guard Car gives full power to cars within two slots of it and half power beyon
 cargoLost = 50% × (1 − defense / danger)
 ```
 
+Visitors linger for 12 seconds before it is decided, so guards moved or upgraded in that time still count.
+
 The find is never lost. The result is known in advance from these rules, with no hidden dice. Before a trip, the route card shows "Safe," "Risky," or "Likely loss" for the current train.
 
 Keep it gentle: bandits are cheeky, storms are grumpy, and nobody is hurt.
@@ -271,7 +273,7 @@ uncommon odds     = 22%
 common odds       = whatever remains
 ```
 
-After 59 trips in a row without a legendary, the next trip guarantees one. All finds within a rarity are equally likely. Show the current odds on the route card.
+After 59 trips in a row without a legendary, the next trip guarantees one. Within a rarity, a find that would only turn into stardust is a third as likely as the others. The moths' gift is always something missing, while anything is. Show the current odds on the route card.
 
 ### Region 1 finds
 
@@ -309,9 +311,9 @@ In a simplified test, a full collection took a median of about 75–120 trips, d
 Each car has three cosmetic slots: **paint, roof, and trim**. The engine has one skin slot.
 
 - Twelve basic paints are available from the start. The first repaint on each car costs 25% of the car's price and adds +1 charm. Changing it later is free. Aurora Paint's 15 charm replaces that 1. A painted car keeps a thin line in its type's color.
-- Total charm is the sum across all cars on the train, plus the engine skin.
+- Total charm is the sum across all cars on the train, plus the engine skin, plus 5 for every different paint after the first. A colorful train should not lose badly to one look copied everywhere.
 - Offer a color picker for main and accent colors, within ranges that always look good together.
-- "Copy look to all" applies one car's style to the whole train.
+- "Copy look to all" applies one car's style to the whole train. Undo brings every look back.
 - Cars can be named. The train can be named.
 
 ---

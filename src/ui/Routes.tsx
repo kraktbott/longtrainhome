@@ -43,7 +43,7 @@ function Card({ route, index }: { route: RouteCard; index: number }) {
         </div>
       )}
       <dl>
-        <div><dt>Cargo</dt><dd className="num"><CoinIcon size={13} /> {formatNumber(cargo * (met ? won - met.lost : 1))}{met && met.lost > 0 && <small className="bad"> −{percent(met.lost)}</small>}</dd></div>
+        <div><dt>Cargo</dt><dd className="num"><CoinIcon size={13} /> {formatNumber(cargo * (met ? won - met.lost : 1))}{met && met.lost > 0 && <small className="bad">with {percent(met.lost)} lost</small>}</dd></div>
         <div><dt>Rare find</dt><dd className="num">{percent(odds.rare)}</dd></div>
         <div><dt>Legendary</dt><dd className="num">{percent(odds.legendary)}</dd></div>
       </dl>
@@ -64,10 +64,10 @@ export function Routes() {
           <h2>Where to next?</h2>
           <p className="note">
             {minutes} {minutes === 1 ? 'minute' : 'minutes'} to stop {game.stops + 1}.
-            {next?.unlockStop === game.stops + 1 ? ` The ${next.name} is waiting there.` : ' Every stop brings cargo and a find.'}
+            {next?.unlockStop === game.stops + 1 ? ` The ${next.name} is waiting there.` : game.stops < ENCOUNTER_TUNING.opensAt ? ' The first roads are all gentle, so pick the view you like.' : ' Every stop brings cargo and a find.'}
           </p>
         </div>
-        <button className="plain" disabled={game.rerolled} onClick={() => session.dispatch({ type: 'reroll' })}>{game.rerolled ? 'Already shuffled' : 'Shuffle once'}</button>
+        {game.stops >= ENCOUNTER_TUNING.opensAt && <button className="plain" disabled={game.rerolled} onClick={() => session.dispatch({ type: 'reroll' })}>{game.rerolled ? 'Already shuffled' : 'Shuffle once'}</button>}
         <button className="close" aria-label="Close" onClick={() => session.setUi({ routes: false, scouting: null })}><CloseIcon /></button>
       </header>
       <div className="route-cards">{game.routes.map((route, i) => <Card key={`${i}-${route.scenery}-${route.encounter ?? ''}`} route={route} index={i} />)}</div>

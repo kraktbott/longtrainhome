@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { CAR } from '../content/cars';
 import { FIND, RARITY_NAME } from '../content/finds';
-import { ENCOUNTER } from '../content/routes';
+import { ENCOUNTER, ENCOUNTER_TUNING } from '../content/routes';
 import { formatNumber } from '../core/format';
-import { tripLength, type GameState } from '../core/game';
+import { scout, tripLength, type GameState } from '../core/game';
 import type { FindResult } from '../core/finds';
 import { FindArt } from './findArt';
 import { CloseIcon, CoinIcon } from './icons';
@@ -41,7 +41,7 @@ function Found({ result, gift = false }: { result: FindResult; gift?: boolean })
 
 /** What the stop brought. It floats above the landscape and leaves by itself. */
 export function Arrival() {
-  const { ui } = useGame();
+  const { game, ui } = useGame();
   const { arrival } = ui;
   const legendary = arrival && FIND[arrival.find.id].rarity === 'legendary';
   useEffect(() => {
@@ -54,7 +54,7 @@ export function Arrival() {
   return (
     <section className={`arrival panel ${legendary ? 'legendary' : ''}`} role="status" data-testid="arrival">
       <button className="close" aria-label="Close" onClick={() => session.setUi({ arrival: null })}><CloseIcon /></button>
-      <h2>Stop {arrival.stop}</h2>
+      <h2>{game.trainName ? `${game.trainName} reaches stop ${arrival.stop}` : `Stop ${arrival.stop}`}</h2>
       <p className="cargo"><CoinIcon size={18} /> <b className="num">{formatNumber(arrival.cargo)}</b> from cargo
         {met && <small className={met.won ? 'good' : 'bad'}> {met.won ? (met.kind === 'bandits' ? 'with a 50% tip' : 'kept safe') : `after losing ${percent(met.lost)}`}</small>}
       </p>
@@ -65,12 +65,13 @@ export function Arrival() {
   );
 }
 
-/** Encounters play out over this many seconds of the trip. */
+/** The banner stays this long after visitors arrive. */
 const ENCOUNTER_SECONDS = 20;
 
 export const playing = (game: GameState) => {
   const { trip } = game;
-  return trip?.encounter && trip.elapsed - tripLength(game) / 2 < ENCOUNTER_SECONDS ? trip.encounter : null;
+  const into = trip ? trip.elapsed - tripLength(game) * ENCOUNTER_TUNING.at : -1;
+  return trip && into >= 0 && into < ENCOUNTER_SECONDS ? (trip.encounter ?? scout(game, trip.route)) : null;
 };
 
 export function EncounterBanner() {
@@ -78,12 +79,13 @@ export function EncounterBanner() {
   const met = playing(game);
   if (!met || !game.trip || ui.drag) return null;
   const spec = ENCOUNTER[met.kind];
-  const into = game.trip.elapsed - tripLength(game) / 2;
-  const settled = into > ENCOUNTER_SECONDS * 0.6;
+  const settled = game.trip.encounter !== null;
+  const left = Math.ceil(tripLength(game) * ENCOUNTER_TUNING.at + ENCOUNTER_TUNING.settleSeconds - game.trip.elapsed);
   return (
     <div className={`encounter ${settled ? (met.won ? 'won' : 'lost') : ''}`} role="status" data-testid="encounter">
       <b>{spec.name}</b>
-      <span>{settled ? (met.won ? spec.won : spec.lost) : `${spec.name} ${spec.plan} ${spec.targets}.`}</span>
+      <span>{settled ? (met.won ? spec.won : spec.lost) : `${spec.who} ${spec.plan} ${spec.targets}.`}</span>
+      {!settled && <small className="num">Guards {formatNumber(met.defense)} of {formatNumber(met.danger)} needed. {met.won ? 'Holding firm' : `${left}s to move or upgrade`}.</small>}
       {settled && <small>{met.won ? `You get ${spec.reward}.` : `${percent(met.lost)} of the cargo is gone. ${met.defense > 0 ? 'Stronger or closer guards would help.' : 'A Guard Car would help.'}`}</small>}
     </div>
   );

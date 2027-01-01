@@ -32,6 +32,7 @@ export interface EncounterSpec {
   readonly name: string;
   /** What they do, for a sentence that starts with their name. */
   readonly plan: string;
+  readonly who: 'They' | 'It';
   /** Who they go for. */
   readonly targets: string;
   readonly reward: string;
@@ -41,15 +42,15 @@ export interface EncounterSpec {
 
 export const ENCOUNTERS: readonly EncounterSpec[] = [
   {
-    kind: 'bandits', name: 'Sky Bandits', plan: 'go for', targets: 'the first and last cars', reward: '+50% cargo',
+    kind: 'bandits', name: 'Sky Bandits', plan: 'go for', who: 'They', targets: 'the first and last cars', reward: '+50% cargo',
     won: 'The bandits left politely, and left a tip.', lost: 'The bandits helped themselves to some cargo.',
   },
   {
-    kind: 'storm', name: 'Storm Spirit', plan: 'looks for', targets: 'the longest stretch without a guard', reward: 'an uncommon find or better',
+    kind: 'storm', name: 'Storm Spirit', plan: 'looks for', who: 'It', targets: 'the longest stretch without a guard', reward: 'an uncommon find or better',
     won: 'The storm sighed, and dropped something shiny.', lost: 'The storm sulked and rained on some cargo.',
   },
   {
-    kind: 'moths', name: 'Lantern Moths', plan: 'gather at', targets: 'your most charming car', reward: 'a bonus decoration',
+    kind: 'moths', name: 'Lantern Moths', plan: 'gather at', who: 'They', targets: 'your most charming car', reward: 'a bonus decoration',
     won: 'The moths admired the view and left a gift.', lost: 'The moths nibbled some of the cargo.',
   },
 ];
@@ -68,6 +69,8 @@ export const ENCOUNTER_TUNING = {
   maxLoss: 0.5,
   /** How far into the trip it happens. */
   at: 0.5,
+  /** Visitors linger this long before it is decided, so there is time to rearrange. */
+  settleSeconds: 12,
   banditBonus: 0.5,
   /** Below this share of the danger, the card says "Likely loss" instead of "Risky". */
   riskyShare: 0.5,

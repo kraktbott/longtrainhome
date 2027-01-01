@@ -38,6 +38,8 @@ export interface Trip {
 interface Layout {
   readonly train: readonly number[];
   readonly storage: readonly number[];
+  /** What each car wore, when the step also changed looks. */
+  readonly looks?: ReadonlyMap<number, Look | undefined>;
 }
 
 export interface GameState {
@@ -111,6 +113,9 @@ export type GameEvent =
   | { readonly type: 'discovered'; readonly pair: SecretId }
   | { readonly type: 'departed'; readonly route: RouteCard }
   | { readonly type: 'rerolled' }
+  /** Visitors have arrived. `report` is how it stands now, and can still change. */
+  | { readonly type: 'visitors'; readonly report: EncounterReport }
+  /** It is decided. */
   | { readonly type: 'encounter'; readonly report: EncounterReport }
   | {
     readonly type: 'arrived'; readonly stop: number; readonly cargo: number; readonly unlocked: readonly CarKind[];
@@ -126,14 +131,14 @@ export interface Result {
   readonly events: readonly GameEvent[];
 }
 
-/** Three cards to choose from. Until the third stop they are all Gentle. */
-function dealRoutes(stops: number, dice: Dice): RouteCard[] {
+/** Three cards to choose from. Until the third stop they are all Gentle. No card repeats the one it replaces in `old`. */
+function dealRoutes(stops: number, dice: Dice, old: readonly RouteCard[] = []): RouteCard[] {
   const places = SCENERY.map((s) => s.id);
   const kinds: readonly RouteKind[] = stops < ENCOUNTER_TUNING.opensAt ? ['gentle', 'gentle', 'gentle'] : ['gentle', 'scenic', 'wild'];
-  return kinds.map((kind) => {
-    const scenery = dice.pick(places);
+  return kinds.map((kind, i) => {
+    const scenery = dice.pick(places.filter((p) => p !== old[i]?.scenery));
     places.splice(places.indexOf(scenery), 1);
-    return { kind, scenery, encounter: ROUTE[kind].danger > 0 ? dice.pick(ENCOUNTER_KINDS) : null };
+    return { kind, scenery, encounter: ROUTE[kind].danger > 0 ? dice.pick(ENCOUNTER_KINDS.filter((e) => e !== old[i]?.encounter)) : null };
   });
 }
 
@@ -426,7 +431,12 @@ function undo(state: GameState): Result | null {
   const take = (ids: readonly number[]): Car[] => ids.flatMap((id) => {
     const car = all.get(id);
     all.delete(id);
-    return car ? [car] : [];
+    if (!car) return [];
+    if (!last.looks?.has(id)) return [car];
+    const before: Car = { ...car };
+    const look = last.looks.get(id);
+    if (!look) delete (before as { look?: Look }).look;
+    return [look ? { ...before, look } : before];
   });
   const train = take(last.train);
   const storage = take(last.storage);
@@ -461,7 +471,8 @@ function upgrade(state: GameState, id: number, count: 1 | 10 | 'max'): Result | 
 
 function buySlot(state: GameState): Result | null {
   const cost = slotCost(state.slots);
-  if (state.slots >= TUNING.maxSlots || state.coins < cost) return null;
+  // Empty slots earn nothing, so another one can only ever be a mistake.
+  if (state.slots >= TUNING.maxSlots || state.coins < cost || !isFull(state)) return null;
   const slots = state.slots + 1;
   return { state: { ...state, coins: state.coins - cost, slots }, events: [{ type: 'slot', slots }] };
 }
@@ -476,7 +487,7 @@ function startTrip(state: GameState, index: number): Result | null {
 function reroll(state: GameState): Result | null {
   if (state.rerolled || state.trip) return null;
   const dice = new Dice(state.seed);
-  return { state: { ...state, routes: dealRoutes(state.stops, dice), rerolled: true, seed: dice.seed }, events: [{ type: 'rerolled' }] };
+  return { state: { ...state, routes: dealRoutes(state.stops, dice, state.routes), rerolled: true, seed: dice.seed }, events: [{ type: 'rerolled' }] };
 }
 
 const everyCar = (state: GameState, change: (car: Car) => Car): GameState =>
@@ -536,7 +547,11 @@ function copyLook(state: GameState, id: number): Result | null {
   const cost = copyLookCost(state, id);
   if (!source || cost > state.coins) return null;
   const whole: LookPatch = { paint: null, accent: null, roof: null, trim: null, ...source };
-  const next = { ...state, coins: state.coins - cost, train: state.train.map((c) => (c.id === id ? c : dress(c, whole))) };
+  const looks = new Map(state.train.map((c) => [c.id, c.look]));
+  const next = {
+    ...state, coins: state.coins - cost, train: state.train.map((c) => (c.id === id ? c : dress(c, whole))),
+    history: [...state.history, { ...layoutOf(state), looks }].slice(-TUNING.undoLimit),
+  };
   return settle(next, [{ type: 'styled', ids: state.train.map((c) => c.id), charm: totalCharm(next) - totalCharm(state) }]);
 }
 
@@ -613,9 +628,9 @@ export function arrive(state: GameState): Result {
 
   const id = state.stops === 0 && !state.collection.found[FIND_TUNING.first]
     ? FIND_TUNING.first
-    : drawFind(oddsOn(state, kind), met?.kind === 'storm' && met.won, dice);
+    : drawFind(oddsOn(state, kind), met?.kind === 'storm' && met.won, state.collection.found, dice);
   const drawn = collect(state.collection, id, cars);
-  const gift = met?.kind === 'moths' && met.won ? collect(drawn.collection, drawDecoration(dice), cars) : null;
+  const gift = met?.kind === 'moths' && met.won ? collect(drawn.collection, drawDecoration(drawn.collection.found, dice), cars) : null;
   const collection = {
     ...(gift ?? drawn).collection,
     drought: FIND[id].rarity === 'legendary' ? 0 : state.collection.drought + 1,
@@ -657,7 +672,12 @@ export function tick(state: GameState, seconds: number, now: number): Result {
     const length = tripLength(next);
     const trip = { ...next.trip, elapsed: next.trip.elapsed + seconds };
     next = { ...next, trip };
-    if (!trip.encounter && trip.elapsed >= length * ENCOUNTER_TUNING.at) {
+    const begins = length * ENCOUNTER_TUNING.at;
+    if (!trip.encounter && trip.elapsed - seconds < begins && trip.elapsed >= begins) {
+      const report = scout(next, trip.route);
+      if (report) events.push({ type: 'visitors', report });
+    }
+    if (!trip.encounter && trip.elapsed >= begins + ENCOUNTER_TUNING.settleSeconds) {
       const met = meetOnTheWay(next, trip);
       next = met.state;
       events.push(...met.events);
