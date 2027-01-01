@@ -2,7 +2,7 @@
 
 Newest first. His words are never edited or deleted.
 
-## 2027-01-02, after the phone version
+## 2027-01-01, after the phone version
 
 > Milestone approved. Continue development
 
