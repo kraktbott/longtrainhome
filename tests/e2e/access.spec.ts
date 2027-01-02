@@ -70,3 +70,40 @@ test('light graphics can be chosen and are remembered', async ({ page }) => {
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-quality', 'low', { timeout: 20_000 });
 });
+
+test('shortcuts leave things behind a dialog alone', async ({ page }) => {
+  await open(page, true);
+  await tool(page, 'Five cars');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeFocused();
+  for (const key of ['Space', '3', 'u', 'ArrowLeft']) await page.keyboard.press(key);
+  await expect(page.getByTestId('routes')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(page.getByTestId('build')).toBeVisible();
+  await expect(page.getByTestId('car-panel')).toBeHidden();
+});
+
+test('opening the routes moves the keyboard there', async ({ page }) => {
+  await open(page, true);
+  await tool(page, 'Five cars');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('routes')).toBeFocused();
+});
+
+for (const width of [700, 800, 1000]) {
+  test(`panels leave the train in view at ${width} by 600`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await open(page, true);
+    await tool(page, 'Five cars');
+    for (const name of ['Storage', 'Decorate', 'Finds', 'Notebook', 'Build']) {
+      await page.locator('.tab', { hasText: name }).click();
+      await expect.poll(async () => {
+        const panel = await page.locator('.tray-panel').boundingBox();
+        const car = await cars(page).first().boundingBox();
+        return (panel?.y ?? 0) - ((car?.y ?? 0) + (car?.height ?? 0));
+      }, { message: name }).toBeGreaterThanOrEqual(-4);
+    }
+  });
+}

@@ -49,9 +49,12 @@ test('the notebook shows records and stamps, and makes a postcard to download or
     return new Set(c?.getImageData(0, 0, 60, 30).data).size;
   });
   expect(colors).toBeGreaterThan(40);
+  await card.getByRole('textbox').fill('Star');
+  await page.keyboard.press('Enter');
+  await expect(picture).toHaveAttribute('alt', /^Star/, { timeout: 20_000 });
   const download = page.waitForEvent('download');
   await card.getByRole('link', { name: 'Download' }).click();
-  expect((await download).suggestedFilename()).toBe('the-long-train-home.png');
+  expect((await download).suggestedFilename()).toBe('star.png');
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
   await page.getByRole('button', { name: /^Stamps/ }).click();

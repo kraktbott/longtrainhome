@@ -13,7 +13,7 @@ import { session, useGame } from './session';
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
 /** A text box that saves when you press Enter or leave it. */
-function NameBox({ label, value, fallback, save }: { label: string; value: string; fallback: string; save: (name: string) => void }) {
+export function NameBox({ label, value, fallback, save }: { label: string; value: string; fallback: string; save: (name: string) => void }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   return (
@@ -22,6 +22,7 @@ function NameBox({ label, value, fallback, save }: { label: string; value: strin
         value={text} placeholder={fallback} maxLength={NAME_LIMIT} spellCheck={false} onChange={(e) => setText(e.target.value)}
         onBlur={() => save(text)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
       />
+      {text.length >= NAME_LIMIT - 4 && <small className="num">{text.length}/{NAME_LIMIT}</small>}
     </label>
   );
 }

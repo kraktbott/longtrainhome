@@ -4,11 +4,10 @@ import { formatDelta, formatPercent } from '../core/format';
 import { reportOf, scout, waving } from '../core/game';
 import { CAR_HEIGHT, CAR_WIDTH, PITCH } from '../render/cars';
 import { slotX } from '../render/scene';
-import { playing } from './Arrival';
 import { Breakdown } from './Breakdown';
 import { carName } from './Finds';
 import { WaveIcon } from './icons';
-import { session, useGame } from './session';
+import { playing, session, useGame } from './session';
 
 /** Keeps its children over a point in the scene. `at` runs every frame. */
 function Pin({ at, className = '', children }: { at: () => { x: number; y: number } | null; className?: string; children: ReactNode }) {

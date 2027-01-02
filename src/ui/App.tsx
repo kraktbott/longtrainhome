@@ -19,6 +19,8 @@ function onKey(event: KeyboardEvent): void {
   if (target.matches('textarea, select, input:not([type=checkbox])')) return;
   const { ui } = session;
   if (ui.elsewhere) return;
+  // Nothing behind an open dialog should react.
+  if (session.dialogOpen && event.key !== 'Escape') return;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     session.undo();

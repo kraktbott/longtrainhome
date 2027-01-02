@@ -185,7 +185,7 @@ export function Tray() {
           </button>
         ))}
         <span className="gap" />
-        <button className="tab panel tool undo" disabled={game.history.length === 0} onClick={() => session.undo()}><UndoIcon /><span>Undo</span></button>
+        <button className="tab panel tool undo" disabled={game.history.length === 0} title="Takes back moves, swaps, and decorating. Purchases stay." onClick={() => session.undo()}><UndoIcon /><span>Undo</span></button>
         <button className="tab panel square zoom" aria-label="Zoom out" onClick={() => session.zoomBy(0.8)}>−</button>
         <button className="tab panel square zoom" aria-label="Zoom in" onClick={() => session.zoomBy(1.25)}>+</button>
         <button className="tab panel tool whole" aria-pressed={ui.showingAll} onClick={() => session.toggleAll()}><WholeIcon /><span>Whole train</span></button>

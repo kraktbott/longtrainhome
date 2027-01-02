@@ -43,7 +43,7 @@ export interface EncounterSpec {
 export const ENCOUNTERS: readonly EncounterSpec[] = [
   {
     kind: 'bandits', name: 'Sky Bandits', plan: 'go for', who: 'They', targets: 'the first and last cars', reward: '+50% cargo',
-    won: 'The bandits left politely, and left a tip.', lost: 'The bandits helped themselves to some cargo.',
+    won: 'The bandits left politely, and paid for their tea.', lost: 'The bandits helped themselves to some cargo.',
   },
   {
     kind: 'storm', name: 'Storm Spirit', plan: 'looks for', who: 'It', targets: 'the longest stretch without a guard', reward: 'an uncommon find or better',

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ENCOUNTER, ENCOUNTER_TUNING, ROUTE, SCENERY, type EncounterKind } from '../content/routes';
 import { TUNING } from '../content/tuning';
 import { forecast, type Forecast } from '../core/encounter';
@@ -40,7 +41,7 @@ function Card({ route, index }: { route: RouteCard; index: number }) {
       {met && (
         <div className="balance" title={`Your guards give ${formatNumber(met.defense)} of the ${formatNumber(met.danger)} needed`}>
           <div className="line"><i style={{ width: `${Math.min(1, met.defense / met.danger) * 100}%` }} /></div>
-          <small className="num">Guards {formatNumber(met.defense)} of {formatNumber(met.danger)} needed</small>
+          <small className="num">Guards {formatNumber(met.defense)} of {formatNumber(met.danger)} needed{met.won ? '' : met.defense > 0 ? '. Upgrade a guard, or move it closer.' : '. A Guard Car would help.'}</small>
         </div>
       )}
       <dl>
@@ -55,11 +56,17 @@ function Card({ route, index }: { route: RouteCard; index: number }) {
 
 export function Routes() {
   const { game, ui } = useGame();
-  if (!ui.routes || game.trip || ui.drag) return null;
+  return ui.routes && !game.trip && !ui.drag ? <Sheet /> : null;
+}
+
+function Sheet() {
+  const { game } = useGame();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => ref.current?.focus(), []);
   const next = nextUnlock(game);
   const minutes = tripLength(game) / 60;
   return (
-    <section className="routes panel" role="dialog" aria-label="Choose a route" data-testid="routes">
+    <section className="routes panel" tabIndex={-1} ref={ref} role="dialog" aria-label="Choose a route" data-testid="routes">
       <header>
         <div>
           <h2>Where to next?</h2>

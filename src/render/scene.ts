@@ -57,6 +57,8 @@ const LEFT_SPACE = 28;
 /** Windows this small use the phone layout. The same numbers are in styles.css. */
 const NARROW = 640;
 const SHORT = 500;
+/** Up to here the train also moves up when a panel opens. */
+const COMPACT = 1023;
 
 /** World x of a slot's center. The engine is at 0 and the train stretches to the left. */
 export const slotX = (index: number): number => -(ENGINE_WIDTH / 2 + 8 + PITCH / 2 + index * PITCH);
@@ -84,6 +86,7 @@ export class Scene {
   private light: Light = lightAt(0);
   /** How far the view is raised to make room for the route cards, in pixels. */
   private lift = 0;
+  private cameraBefore: 'auto' | 'free' | 'all' | null = null;
   raised = false;
   /** True while something covers the bottom of the window, which on a phone is where the train would be. */
   sheetOpen = false;
@@ -219,6 +222,18 @@ export class Scene {
     this.linkViews = next;
   }
 
+  /** Pulls back to the whole train when visitors make for cars that are out of view. */
+  private showTargets(ids: readonly number[]): void {
+    const out = ids.some((id) => {
+      const x = this.screenX(this.nodes.get(id)?.x ?? 0);
+      return x < 0 || x > this.width - this.right;
+    });
+    if (!out || this.camera.mode === 'all' || this.view.held) return;
+    this.cameraBefore = this.camera.mode;
+    this.camera.mode = 'all';
+    this.clampCamera();
+  }
+
   /** Brings visitors to the train. They stay until `settleVisit`. */
   encounter(report: EncounterReport): void {
     this.endVisit();
@@ -227,6 +242,7 @@ export class Scene {
     this.visitLayer.addChild(actors.view);
     const shields = this.view.cars.filter((c) => c.kind === 'guard').map((c) => ({ sprite: this.visitLayer.addChildAt(shield(), 0), id: c.id }));
     this.visit = { actors, shields };
+    this.showTargets(report.targets);
   }
 
   settleVisit(won: boolean): void {
@@ -237,6 +253,13 @@ export class Scene {
     this.visit?.actors.view.destroy({ children: true });
     for (const s of this.visit?.shields ?? []) s.sprite.destroy();
     this.visit = null;
+    // Goes back to how the player had it, unless they have moved the view since.
+    if (this.cameraBefore && this.camera.mode === 'all') {
+      this.camera.mode = 'auto';
+      this.camera.goalX = ENGINE_FRONT;
+      this.clampCamera();
+    }
+    this.cameraBefore = null;
   }
 
   private moveVisit(dt: number): void {
@@ -341,6 +364,7 @@ export class Scene {
   }
 
   toggleAll(): void {
+    this.cameraBefore = null;
     this.camera.mode = this.camera.mode === 'all' ? 'auto' : 'all';
     this.clampCamera();
   }
@@ -499,7 +523,7 @@ export class Scene {
     c.x += (c.goalX - c.x) * ease;
     c.zoom += (c.goalZoom - c.zoom) * ease;
     this.right += (this.rightGoal - this.right) * ease;
-    const makeRoom = this.raised || (this.sheetOpen && (this.narrow || this.short));
+    const makeRoom = this.raised || (this.sheetOpen && (this.width <= COMPACT || this.short));
     this.lift += ((makeRoom ? Math.min(Scenery.SPARE, this.height * 0.14) : 0) - this.lift) * ease;
     this.app.stage.y = -this.lift;
     this.world.scale.set(c.zoom);

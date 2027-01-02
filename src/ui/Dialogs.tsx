@@ -4,11 +4,11 @@ import { TUNING } from '../content/tuning';
 import { nextHint, suggest, type Hint, type Suggestion } from '../core/advice';
 import { awayCap } from '../core/game';
 import { formatDuration, formatNumber, formatPercent } from '../core/format';
-import { playing } from './Arrival';
 import { CloseIcon, CoinIcon } from './icons';
 import { GateArt } from './Journey';
+import { NameBox } from './Decorate';
 import { postcardFacts, trainTitle } from './postcard';
-import { session, TOUCH, useGame, type Graphics } from './session';
+import { playing, session, TOUCH, useGame, type Graphics } from './session';
 
 /** Tab goes around inside an open dialog instead of wandering off behind it. */
 function keepInside(event: KeyboardEvent<HTMLDivElement>): void {
@@ -258,7 +258,12 @@ function PostcardView({ card }: { card: HTMLCanvasElement }) {
         {image && <a className={canShare ? 'plain' : 'buy'} href={image.url} download={fileName} onClick={() => setMessage('Saved to your downloads.')}>Download</a>}
         {canCopy && <button className="plain" onClick={copy}>Copy picture</button>}
       </div>
-      <p role="status" className="note">{message || (game.trainName ? '' : 'Name your train in Decorate to put its name on the card.')}</p>
+      <NameBox label="Name on the card" value={game.trainName} fallback="Name the train" save={(name) => {
+        if (name.trim() === game.trainName) return;
+        session.dispatch({ type: 'rename', id: null, name });
+        session.makePostcard();
+      }} />
+      {message && <p role="status" className="note">{message}</p>}
     </Dialog>
   );
 }
