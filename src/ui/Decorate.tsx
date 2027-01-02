@@ -66,7 +66,7 @@ export function Decorate() {
       <section>
         <h3>{carName(car)} <small>{carCharm(car)} charm</small></h3>
         <NameBox key={car.id} label="Name" value={car.name ?? ''} fallback={CAR[car.kind].name} save={(name) => session.dispatch({ type: 'rename', id: car.id, name })} />
-        <NameBox label="Train" value={game.trainName} fallback="Name the train" save={(name) => session.dispatch({ type: 'rename', id: null, name })} />
+        <NameBox label="Train" value={game.trainName} fallback="Your train" save={(name) => session.dispatch({ type: 'rename', id: null, name })} />
       </section>
       <section>
         <h3>Paint <small>{car.painted ? 'Changes are free' : <>First coat <CoinIcon size={12} /> <span className={poor ? 'bad' : ''}>{formatCost(fee)}</span></>}</small></h3>

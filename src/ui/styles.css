@@ -412,7 +412,7 @@ body, .tab, .buy, .plain { touch-action: manipulation; -webkit-touch-callout: no
   .beside .tray-panel { max-width: 100%; }
   .messages, .messages.beside { top: 142px; left: 50%; }
   .hint { font-size: 13.5px; padding: 7px 14px; }
-  .encounter { top: 138px; padding: 8px 14px 9px; font-size: 13px; }
+  .encounter { top: 150px; padding: 8px 14px 9px; font-size: 13px; }
   .encounter b { font-size: 15px; }
   .discovery { top: 138px; }
   .arrival { top: auto; bottom: 70px; padding: 14px; }
