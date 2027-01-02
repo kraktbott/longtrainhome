@@ -57,6 +57,19 @@ test('swiping across the cars looks along the train without moving one', async (
   await expect(page.getByTestId('car-panel')).toBeHidden();
 });
 
+test('a stutter as a swipe begins does not turn it into a hold', async ({ page }) => {
+  await fiveCars(page);
+  const before = await order(page);
+  const start = await center(cars(page).first());
+  await page.evaluate(() => window.addEventListener('pointerdown', () => requestAnimationFrame(() => {
+    const until = performance.now() + 400;
+    while (performance.now() < until);
+  }), { once: true }));
+  await finger(page, start, { x: start.x + 120, y: start.y + 8 });
+  await expect.poll(async () => (await center(cars(page).first())).x).toBeGreaterThan(start.x + 40);
+  expect(await order(page)).toEqual(before);
+});
+
 test('holding a car lifts it, and it can be moved or stored', async ({ page }) => {
   await fiveCars(page);
   const before = await order(page);
@@ -102,6 +115,12 @@ for (const [width, height] of [[360, 560], [390, 664], [667, 331], [844, 390], [
     for (const name of ['Storage', 'Decorate', 'Finds', 'Notebook']) {
       await tab(page, name).tap();
       await fits('.tray-panel');
+    }
+    for (const name of [/^Journey/, /^Stamps/]) {
+      await page.getByRole('button', { name }).tap();
+      await fits('.tray-panel');
+      // Pages scroll up and down, never sideways.
+      expect(await page.locator('.tray-panel').evaluate((el) => el.scrollWidth - el.clientWidth), String(name)).toBeLessThanOrEqual(1);
     }
     await tab(page, 'Notebook').tap();
     await center(cars(page).first());

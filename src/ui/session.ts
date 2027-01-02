@@ -3,6 +3,7 @@ import { CAR, SECRET_PAIRS, type CarKind, type SecretId } from '../content/cars'
 import { Sound, type Effect } from '../audio/sound';
 import { FIND, type FindId } from '../content/finds';
 import { STAMPS } from '../content/stamps';
+import { ENCOUNTER_TUNING } from '../content/routes';
 import { TUNING } from '../content/tuning';
 import { WAVE_LINES } from '../content/waves';
 import { pairLink } from '../core/economy';
@@ -10,7 +11,7 @@ import { aboard } from '../core/finds';
 import { formatCost, formatDelta } from '../core/format';
 import {
   act, applyAway, canStartTrip, findCar, isFull, isUnlocked, newGame, previewPlacements, previewTrain, priceOf, reportOf, tick,
-  type Action, type Car, type GameEvent, type GameState, type LookPatch, type Placement, type Source,
+  type Action, type Car, type GameEvent, type GameState, type LookPatch, type Placement, type Source, scout, tripLength,
 } from '../core/game';
 import { Scene } from '../render/scene';
 import { drawPostcard } from './postcard';
@@ -70,6 +71,15 @@ export interface Ui {
   readonly page: NotebookPage;
   readonly pictures: Partial<Record<CarKind, string>>;
 }
+
+/** The encounter banner stays this long after visitors arrive. */
+const ENCOUNTER_SECONDS = 20;
+
+export const playing = (game: GameState) => {
+  const { trip } = game;
+  const into = trip ? trip.elapsed - tripLength(game) * ENCOUNTER_TUNING.at : -1;
+  return trip && into >= 0 && into < ENCOUNTER_SECONDS ? (trip.encounter ?? scout(game, trip.route)) : null;
+};
 
 export type Graphics = 'auto' | 'full' | 'light';
 export type NotebookPage = 'notes' | 'journey' | 'stamps';
@@ -405,9 +415,25 @@ export class Session {
     }
   }
 
+  get dialogOpen(): boolean {
+    const { away, settings, gate, postcard } = this.ui;
+    return Boolean(away ?? postcard) || settings || gate;
+  }
+
+  /** Something large sits where notices appear. They wait until it is gone, so a new stamp is never missed. */
+  get covered(): boolean {
+    const { arrival, discovery } = this.ui;
+    return Boolean(arrival ?? discovery ?? playing(this.game)) || this.dialogOpen;
+  }
+
   private expire(): void {
     const now = performance.now();
-    const { toasts, flashes, rateChange } = this.ui;
+    const { flashes, rateChange } = this.ui;
+    let { toasts } = this.ui;
+    if (this.covered && toasts.some((t) => t.expires < now + 4000)) {
+      toasts = toasts.map((t) => ({ ...t, expires: Math.max(t.expires, now + 5000) }));
+      this.setUi({ toasts });
+    }
     if (toasts.some((t) => t.expires < now) || flashes.some((f) => f.expires < now) || (rateChange && rateChange.expires < now)) {
       this.snapshot = {
         ...this.snapshot,
@@ -583,7 +609,11 @@ export class Session {
     // Resting a finger on a car lifts it. Cards in the tray lift when pulled upward instead, because swiping them scrolls.
     if (touch && this.onTrain(source)) {
       this.scene.movePointer(event.clientX, event.clientY);
-      this.holdTimer = window.setTimeout(() => this.lift(), HOLD_MS);
+      // Finger movement arrives once per frame. After a stutter, let what is waiting arrive before calling it a hold.
+      const { pressed } = this;
+      this.holdTimer = window.setTimeout(() => {
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (pressed && this.pressed === pressed) this.lift(); }));
+      }, HOLD_MS);
     }
   }
 
@@ -694,7 +724,8 @@ export class Session {
 
   select(id: number | null): void {
     this.scene.panelOpen = this.ui.panel !== 'decorate' && id !== null && findCar(this.game, id) !== null;
-    this.setUi({ selected: id, hovered: null });
+    // The route sheet would sit on top of the car's panel.
+    this.setUi({ selected: id, hovered: null, ...(id === null ? {} : { routes: false, scouting: null }) });
     const index = this.game.train.findIndex((c) => c.id === id);
     if (index >= 0) this.scene.reveal(index);
   }

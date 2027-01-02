@@ -231,7 +231,7 @@ This is the most important interface in the game:
 
 ## 6. Encounters
 
-Encounters are about 20 seconds long and play out along the train without stopping the game. The route card shows the type and danger beforehand, so the decision comes first.
+Encounters are about 20 seconds long and play out along the train without stopping the game. If the targets are out of view, the view pulls back to the whole train and returns afterward. The route card shows the type and danger beforehand, so the decision comes first.
 
 ```text
 danger      = 8 × 1.21^(stops completed) × route danger multiplier

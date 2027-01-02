@@ -4,11 +4,10 @@ import { formatDelta, formatPercent } from '../core/format';
 import { reportOf, scout, waving } from '../core/game';
 import { CAR_HEIGHT, CAR_WIDTH, PITCH } from '../render/cars';
 import { slotX } from '../render/scene';
-import { playing } from './Arrival';
 import { Breakdown } from './Breakdown';
 import { carName } from './Finds';
 import { WaveIcon } from './icons';
-import { session, useGame } from './session';
+import { playing, session, useGame } from './session';
 
 /** Keeps its children over a point in the scene. `at` runs every frame. */
 function Pin({ at, className = '', children }: { at: () => { x: number; y: number } | null; className?: string; children: ReactNode }) {
@@ -62,6 +61,8 @@ function LinkLabels() {
   const { game, ui } = useGame();
   const train = session.shownTrain();
   const tight = session.scene.zoom < 0.55;
+  // Zoomed this far out the numbers would run together, so only the sign is left.
+  const tiny = session.scene.zoom < 0.38;
   return reportOf(game, train).links.map((link, i) => {
     const a = train[i];
     const b = train[i + 1];
@@ -70,7 +71,7 @@ function LinkLabels() {
     return (
       <Pin key={`${a.id}-${b.id}`} at={between(a.id, b.id, flash ? 128 : 108)}>
         <div className={`link-label num ${link.kind} ${flash ? 'fresh' : tight ? 'tight' : ''}`} data-testid="link">
-          {flash && <em>{flash.text}</em>}{tight && !flash ? formatPercent(link.effect) : formatPercent(link.effect)}{flash && <small> each</small>}
+          {flash && <em>{flash.text}</em>}{tiny && !flash ? <><span aria-hidden="true">{link.effect > 0 ? '+' : '−'}</span><span className="visually-hidden">{formatPercent(link.effect)}</span></> : formatPercent(link.effect)}{flash && <small> each</small>}
         </div>
       </Pin>
     );

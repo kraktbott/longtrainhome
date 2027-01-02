@@ -13,7 +13,7 @@ import { session, useGame } from './session';
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
 /** A text box that saves when you press Enter or leave it. */
-function NameBox({ label, value, fallback, save }: { label: string; value: string; fallback: string; save: (name: string) => void }) {
+export function NameBox({ label, value, fallback, save }: { label: string; value: string; fallback: string; save: (name: string) => void }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   return (
@@ -22,6 +22,7 @@ function NameBox({ label, value, fallback, save }: { label: string; value: strin
         value={text} placeholder={fallback} maxLength={NAME_LIMIT} spellCheck={false} onChange={(e) => setText(e.target.value)}
         onBlur={() => save(text)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
       />
+      {text.length >= NAME_LIMIT - 4 && <small className="num">{text.length}/{NAME_LIMIT}</small>}
     </label>
   );
 }
@@ -65,7 +66,7 @@ export function Decorate() {
       <section>
         <h3>{carName(car)} <small>{carCharm(car)} charm</small></h3>
         <NameBox key={car.id} label="Name" value={car.name ?? ''} fallback={CAR[car.kind].name} save={(name) => session.dispatch({ type: 'rename', id: car.id, name })} />
-        <NameBox label="Train" value={game.trainName} fallback="Name the train" save={(name) => session.dispatch({ type: 'rename', id: null, name })} />
+        <NameBox label="Train" value={game.trainName} fallback="Your train" save={(name) => session.dispatch({ type: 'rename', id: null, name })} />
       </section>
       <section>
         <h3>Paint <small>{car.painted ? 'Changes are free' : <>First coat <CoinIcon size={12} /> <span className={poor ? 'bad' : ''}>{formatCost(fee)}</span></>}</small></h3>

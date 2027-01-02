@@ -2,13 +2,14 @@ import { useEffect } from 'react';
 import { CAR } from '../content/cars';
 import { FIND, RARITY_NAME } from '../content/finds';
 import { ENCOUNTER, ENCOUNTER_TUNING } from '../content/routes';
+import { TUNING } from '../content/tuning';
 import { formatNumber } from '../core/format';
-import { scout, tripLength, type GameState } from '../core/game';
+import { tripLength } from '../core/game';
 import type { FindResult } from '../core/finds';
 import { FindArt } from './findArt';
 import { CloseIcon, CoinIcon } from './icons';
 import { percent } from './Routes';
-import { session, useGame } from './session';
+import { playing, session, useGame } from './session';
 
 const outcome = (r: FindResult): string => {
   if (r.outcome === 'rank') return `Now rank ${r.amount}, for +${r.amount * 10}%`;
@@ -55,8 +56,9 @@ export function Arrival() {
     <section className={`arrival panel ${legendary ? 'legendary' : ''}`} role="status" data-testid="arrival">
       <button className="close" aria-label="Close" onClick={() => session.setUi({ arrival: null })}><CloseIcon /></button>
       <h2>{game.trainName ? `${game.trainName} reaches stop ${arrival.stop}` : `Stop ${arrival.stop}`}</h2>
+      {arrival.stop < TUNING.regionGoalStops && <small className="note">{TUNING.regionGoalStops - arrival.stop} more to the Lantern Coast gate</small>}
       <p className="cargo"><CoinIcon size={18} /> <b className="num">{formatNumber(arrival.cargo)}</b> from cargo
-        {met && <small className={met.won ? 'good' : 'bad'}> {met.won ? (met.kind === 'bandits' ? 'with a 50% tip' : 'kept safe') : `after losing ${percent(met.lost)}`}</small>}
+        {met && <small className={met.won ? 'good' : 'bad'}> {met.won ? (met.kind === 'bandits' ? 'with a 50% bonus' : 'kept safe') : `after losing ${percent(met.lost)}`}</small>}
         {arrival.tips > 0 && <small className="good">, and {formatNumber(arrival.tips)} in tips</small>}
       </p>
       <Found result={arrival.find} />
@@ -65,15 +67,6 @@ export function Arrival() {
     </section>
   );
 }
-
-/** The banner stays this long after visitors arrive. */
-const ENCOUNTER_SECONDS = 20;
-
-export const playing = (game: GameState) => {
-  const { trip } = game;
-  const into = trip ? trip.elapsed - tripLength(game) * ENCOUNTER_TUNING.at : -1;
-  return trip && into >= 0 && into < ENCOUNTER_SECONDS ? (trip.encounter ?? scout(game, trip.route)) : null;
-};
 
 export function EncounterBanner() {
   const { game, ui } = useGame();

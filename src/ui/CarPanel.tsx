@@ -55,14 +55,14 @@ export function CarPanel() {
       <div className="upgrades">
         {([1, 10, 'max'] as const).map((count) => {
           const quote = previewUpgrade(game, car.id, count);
-          const name = count === 'max' ? (quote.levels > 0 ? `Max +${quote.levels}` : 'Max') : `+${count}`;
+          const name = count === 'max' ? (quote.levels > 0 ? `Max +${quote.levels}` : 'Max +0') : `+${count}`;
           return (
             <button
               key={count} className="buy" disabled={!quote.affordable}
               onClick={() => session.dispatch({ type: 'upgrade', id: car.id, count })}
             >
               <b><span className="visually-hidden">Upgrade </span>{name}</b>
-              <span className="num"><span className="visually-hidden">, costs </span><CoinIcon size={13} />{quote.levels > 0 ? formatCost(quote.cost) : '—'}</span>
+              <span className="num"><span className="visually-hidden">, costs </span><CoinIcon size={13} />{formatCost(quote.levels > 0 ? quote.cost : previewUpgrade(game, car.id, 1).cost)}</span>
               <small className="num">{quote.levels > 0 && car.kind === 'guard' ? `+${formatNumber(guardPower(car.level + quote.levels) - guardPower(car.level))}` : quote.levels > 0 && !stored ? formatDelta(quote.delta) : ' '}</small>
             </button>
           );

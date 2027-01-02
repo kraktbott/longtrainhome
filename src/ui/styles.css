@@ -190,8 +190,8 @@ kbd { font: 600 11px 'Figtree Variable', sans-serif; border: 1px solid currentCo
 .tooltip > small { color: var(--soft); }
 
 /* Dialogs */
-.dialog { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); width: 410px; padding: 26px 28px; background: var(--glass-strong); border-radius: 26px; display: grid; gap: 11px; justify-items: start; z-index: 6; animation: fade 0.2s ease-out; }
-.dialog:focus { outline: none; }
+.dialog { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); width: 410px; padding: 26px 28px; background: rgb(253 251 252 / 0.95); border-radius: 26px; display: grid; gap: 11px; justify-items: start; z-index: 6; animation: fade 0.2s ease-out; }
+.dialog:focus, .routes:focus { outline: none; }
 .dialog .big { font-size: 34px; font-weight: 700; display: flex; align-items: center; gap: 9px; line-height: 1; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .volume { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; font-weight: 600; }
@@ -297,7 +297,7 @@ select, .name input { font: inherit; font-weight: 500; color: var(--ink); backgr
 .decorate section { display: grid; gap: 8px; align-content: start; }
 .decorate h3 small { font-weight: 550; color: var(--soft); margin-left: 4px; }
 .name { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); }
-.name input { width: 150px; user-select: text; }
+.name input { width: 184px; user-select: text; }
 .swatches { display: grid; grid-template-columns: repeat(7, 34px); gap: 7px; }
 .accents { grid-template-columns: repeat(3, 34px); }
 .swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.9); box-shadow: 0 1px 5px rgb(46 44 82 / 0.25); display: grid; place-items: center; transition: transform 0.12s; }
@@ -374,7 +374,10 @@ body, .tab, .buy, .plain { touch-action: manipulation; -webkit-touch-callout: no
   .tray { left: 12px; right: 12px; bottom: 10px; }
   .messages, .arrival, .encounter, .discovery { max-width: calc(100vw - 24px); }
   .dialog { width: min(410px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; top: 50%; }
-  .tray-panel { max-height: calc(57dvh - 76px); overflow: auto; overscroll-behavior: contain; }
+  .tray-panel { max-height: calc(57dvh - 88px); overflow: auto; overscroll-behavior: contain; }
+  .more.lifted { top: 43%; }
+  .decorate { flex-wrap: wrap; }
+  .decorate .parts { flex-direction: row; }
   /* Smaller text in a box makes iPhones zoom the page in. */
   select, .name input, textarea { font-size: 16px; }
   .swatch { width: 36px; height: 36px; }
@@ -409,7 +412,7 @@ body, .tab, .buy, .plain { touch-action: manipulation; -webkit-touch-callout: no
   .beside .tray-panel { max-width: 100%; }
   .messages, .messages.beside { top: 142px; left: 50%; }
   .hint { font-size: 13.5px; padding: 7px 14px; }
-  .encounter { top: 138px; padding: 8px 14px 9px; font-size: 13px; }
+  .encounter { top: 150px; padding: 8px 14px 9px; font-size: 13px; }
   .encounter b { font-size: 15px; }
   .discovery { top: 138px; }
   .arrival { top: auto; bottom: 70px; padding: 14px; }
@@ -498,4 +501,13 @@ body, .tab, .buy, .plain { touch-action: manipulation; -webkit-touch-callout: no
   .dialog.postcard, .dialog.gate { width: min(980px, calc(100vw - 24px)); padding: 18px; }
   .dialog.gate { max-width: 500px; }
   .postcard img { max-height: 55dvh; }
+}
+@media (max-width: 1023px) and (min-width: 641px), (max-height: 500px) and (min-width: 641px) {
+  .stamps ul { grid-template-columns: repeat(6, minmax(0, 112px)); }
+  .journey { gap: 20px; }
+  .journey section { width: auto; flex: 1; min-width: 0; }
+  .book { width: 100%; }
+}
+@media (max-height: 500px) {
+  .gate-art { width: auto; height: 30dvh; margin: 0 auto; }
 }

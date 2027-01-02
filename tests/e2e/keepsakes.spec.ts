@@ -17,8 +17,11 @@ test('reaching the gate shows it, stamps it, and lets the train carry on', async
   await tool(page, 'Reach the gate');
   const gate = page.getByRole('dialog', { name: 'The Lantern Coast' });
   await expect(gate).toContainText('The line continues soon');
+  // Notices wait for the gate to close instead of passing unseen behind it.
+  await expect(page.getByTestId('toast')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(gate).toBeHidden();
+  await expect(page.getByTestId('toast').filter({ hasText: 'stamps' })).toBeVisible();
   const { game } = await readSave(page, TEST_SAVE) as unknown as { game: { coins: number; stamps: string[]; goalReached: boolean } };
   expect(game.stamps).toContain('gate');
   expect(game.coins).toBeGreaterThanOrEqual(100_000_000);
@@ -46,9 +49,12 @@ test('the notebook shows records and stamps, and makes a postcard to download or
     return new Set(c?.getImageData(0, 0, 60, 30).data).size;
   });
   expect(colors).toBeGreaterThan(40);
+  await card.getByRole('textbox').fill('Star');
+  await page.keyboard.press('Enter');
+  await expect(picture).toHaveAttribute('alt', /^Star/, { timeout: 20_000 });
   const download = page.waitForEvent('download');
   await card.getByRole('link', { name: 'Download' }).click();
-  expect((await download).suggestedFilename()).toBe('the-long-train-home.png');
+  expect((await download).suggestedFilename()).toBe('star.png');
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
   await page.getByRole('button', { name: /^Stamps/ }).click();

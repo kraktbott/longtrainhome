@@ -2,6 +2,9 @@
 
 Newest first.
 
+- **2027-01-02. The view pulls back when an encounter targets cars out of sight, then returns.** Otherwise a phone player can't see the attack.
+- **2027-01-02. Notices wait while a card, dialog, or encounter covers them.** Stamps were passing unseen.
+- **2027-01-02. Keys do nothing behind an open dialog, except Escape.** They were changing the game out of sight.
 - **2027-01-01. The region 2 toll is shown but not taken yet.** There is nothing to buy with it until the coast is built.
 - **2027-01-01. Passengers wave twice a trip for a small tip.** Section 15's fix for quiet trips. Uncollected tips still arrive, so nobody has to watch.
 - **2027-01-01. Postcards, records, and stamps are pages of the Notebook.** A sixth tab would not fit on phones.
