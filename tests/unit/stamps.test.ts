@@ -38,6 +38,11 @@ describe('stamps', () => {
     cabin: [crew(15), crew(14)],
     guarded: [game([], { stats: stats({ encountersWon: 10 }) }), game([], { stats: stats({ encountersWon: 9 }) })],
     wild: [game([], { stats: stats({ trips: { gentle: 0, scenic: 0, wild: 10 } }) }), game([], { stats: stats({ trips: { gentle: 9, scenic: 9, wild: 9 } }) })],
+    talents: [
+      game([], { train: train(['tea', 'tea', 'tea', 'tea', 'tea'], 25).map((c) => ({ ...c, specialty: 'trolley' })) }),
+      game([], { train: train(['tea', 'tea', 'tea', 'tea', 'tea'], 25).map((c, i) => (i ? { ...c, specialty: 'trolley' } : c)) }),
+    ],
+    served: [game([], { stats: stats({ requestsServed: 5 }) }), game([], { stats: stats({ requestsServed: 4 }) })],
     stop10: [game([], { stops: 10 }), game([])],
     gate: [game([], { goalReached: true }), game([], { stops: 30 })],
   };
@@ -64,8 +69,8 @@ describe('stamps', () => {
     expect(act(state, { type: 'postcard' }).events).toEqual([]);
   });
   test('about twenty, each with its own name', () => {
-    expect(STAMPS).toHaveLength(24);
-    expect(new Set(STAMPS.map((s) => s.name)).size).toBe(24);
+    expect(STAMPS).toHaveLength(26);
+    expect(new Set(STAMPS.map((s) => s.name)).size).toBe(26);
   });
 });
 

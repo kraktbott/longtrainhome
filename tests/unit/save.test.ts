@@ -38,7 +38,7 @@ describe('milestone 2 saves', () => {
     storage: [],
     collection: { found: { teapot: 4, aurora: 1, lanterns: 1, copper: 1, fox: 1, chef: 1 }, passengers: ['fox', 'chef'], moonlight: false, stardust: 12, drought: 8 },
     trip: {
-      route: { kind: 'wild', scenery: 'birches', encounter: 'bandits' }, elapsed: 120, greeted: 1,
+      route: { kind: 'wild', scenery: 'birches', encounter: 'bandits', request: 'nap' }, elapsed: 120, greeted: 1, served: 40, home: [1],
       encounter: { kind: 'bandits', danger: 50, defense: 25, won: false, lost: 0.25, targets: [1] },
     },
   });
@@ -59,10 +59,44 @@ describe('milestone 2 saves', () => {
   test('the milestone 2 release save loads whole', () => {
     const text = readFileSync('tests/saves/v2-milestone2.json', 'utf8');
     const s = deserialize(text);
-    const old = JSON.parse(text) as { game: object };
-    expect(JSON.parse(serialize(s))).toEqual({ version: 3, game: { ...old.game, stamps: [] } });
+    const old = JSON.parse(text) as { game: { routes: object[]; stats: object } };
+    expect(JSON.parse(serialize(s))).toEqual({
+      version: 4,
+      game: { ...old.game, stamps: [], routes: old.game.routes.map((r) => ({ ...r, request: null })), stats: { ...old.game.stats, requestsServed: 0 } },
+    });
     expect(s.train).toHaveLength(9);
     expect(s.trainName).toBe('The Long Way');
+  });
+});
+
+describe('specialties and requests in saves', () => {
+  test('a version one save loads whole, with nothing chosen yet', () => {
+    const old = JSON.parse(readFileSync('tests/saves/v3-version-one.json', 'utf8')) as { game: GameState };
+    const s = deserialize(JSON.stringify(old));
+    expect(s.train).toEqual(old.game.train);
+    expect(s.coins).toBe(old.game.coins);
+    expect(s.stats).toEqual({ ...old.game.stats, requestsServed: 0 });
+    expect(s.routes.map((r) => r.request)).toEqual([null, null, null]);
+  });
+  test('a version 3 trip under way carries on', () => {
+    const old = JSON.parse(readFileSync('tests/saves/v3-version-one.json', 'utf8')) as { game: object };
+    const trip = { route: { kind: 'wild', scenery: 'birches', encounter: 'moths' }, elapsed: 50, encounter: null, greeted: 1 };
+    expect(deserialize(JSON.stringify({ ...old, game: { ...old.game, trip } })).trip).toEqual({ ...trip, route: { ...trip.route, request: null }, served: 0, home: [] });
+  });
+  test('a specialty survives, and one that does not belong is dropped', () => {
+    const train = [{ id: 1, kind: 'tea' as const, level: 25, specialty: 'trolley' }, { id: 2, kind: 'library' as const, level: 30, specialty: 'trolley' }, { id: 3, kind: 'tea' as const, level: 24, specialty: 'trolley' }];
+    expect(deserialize(serialize({ ...sample(), train, storage: [], nextId: 4 })).train.map((c) => c.specialty)).toEqual(['trolley', undefined, undefined]);
+  });
+  test('the release save with both loads exactly as it was', () => {
+    const text = readFileSync('tests/saves/v4-strategy.json', 'utf8');
+    expect(text).toContain('"specialty"');
+    expect(JSON.parse(serialize(deserialize(text)))).toEqual(JSON.parse(text));
+  });
+  test('an unknown request is dropped', () => {
+    const s = sample();
+    const text = serialize({ ...s, routes: s.routes.map((r) => ({ ...r, request: 'nap' as const })) });
+    expect(deserialize(text).routes[0]?.request).toBe('nap');
+    expect(deserialize(text.replaceAll('"nap"', '"toString"')).routes[0]?.request).toBeNull();
   });
 });
 
@@ -91,7 +125,7 @@ describe('damaged saves', () => {
     const text = readFileSync('tests/saves/v2-milestone2.json', 'utf8');
     store.setItem(REAL_KEY, text);
     expect(load(store, REAL_KEY).status).toBe('loaded');
-    expect(store.getItem(`${REAL_KEY}.before-v3`)).toBe(text);
+    expect(store.getItem(`${REAL_KEY}.before-v4`)).toBe(text);
   });
   test('a full browser can still load', () => {
     const store = { getItem: () => readFileSync('tests/saves/v2-milestone2.json', 'utf8'), setItem: () => { throw new Error('full'); } } as unknown as Storage;

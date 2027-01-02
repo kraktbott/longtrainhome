@@ -1,7 +1,7 @@
 import { ENCOUNTER, ROUTE, SCENERY } from '../content/routes';
 import { charmBoost, totalCharm } from '../core/finds';
 import { formatDelta, formatNumber, formatPercent, formatRate } from '../core/format';
-import { canStartTrip, cargoNow, nextUnlock, reportOf, scout, tripLength } from '../core/game';
+import { canStartTrip, cargoNow, nextUnlock, reportOf, requestMet, requestNow, requestPay, scout, tripLength } from '../core/game';
 import { forecast } from '../core/encounter';
 import { CharmIcon, CoinIcon, GearIcon, RouteIcon } from './icons';
 import { ForecastTag } from './Routes';
@@ -10,6 +10,19 @@ import { session, useGame } from './session';
 function clock(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** What the next town asked for, and whether the train shows it, even mid-drag. */
+function Ask() {
+  const { game } = useGame();
+  const wish = requestNow(game);
+  if (!wish) return null;
+  const met = requestMet(session.shownTrain(), wish.spec.id);
+  return (
+    <small className={`ask ${met ? 'met' : ''}`} data-testid="ask" title={`${wish.spec.name}: they would like ${wish.spec.wish}. It pays for as long as you keep it up.`}>
+      <i aria-hidden="true">{met ? '✓' : '○'}</i> {wish.spec.short}<span className="visually-hidden">{met ? ', ready' : ', not yet'}</span> <b className="num">{wish.coins > 0 ? `+${formatNumber(wish.coins)}` : `up to ${formatNumber(requestPay(game, wish.spec.id))}`}</b>
+    </small>
+  );
 }
 
 function Trip() {
@@ -32,6 +45,7 @@ function Trip() {
         {ahead
           ? <small>{ENCOUNTER[ahead.kind].name} ahead <ForecastTag value={forecast(ahead)} /></small>
           : <small>{next?.unlockStop === nextStop ? `The ${next.name} is waiting there` : `Cargo pays ${formatNumber(cargoNow(game))}${encounter && !encounter.won ? ' after losses' : ''}`}</small>}
+        <Ask />
       </div>
     );
   }

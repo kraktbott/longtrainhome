@@ -11,7 +11,7 @@ import { aboard } from '../core/finds';
 import { formatCost, formatDelta } from '../core/format';
 import {
   act, applyAway, canStartTrip, findCar, isFull, isUnlocked, newGame, previewPlacements, previewTrain, priceOf, reportOf, tick,
-  type Action, type Car, type GameEvent, type GameState, type LookPatch, type Placement, type Source, scout, tripLength,
+  type Action, type Car, type GameEvent, type GameState, type LookPatch, type Placement, type Source, scout, tripLength, canSpecialize, requestMet, requestNow,
 } from '../core/game';
 import { Scene } from '../render/scene';
 import { drawPostcard } from './postcard';
@@ -256,6 +256,12 @@ export class Session {
     return true;
   };
 
+  /** Says so when a move has just made the train what the next town asked for. */
+  private praiseRequest(before: GameState): void {
+    const now = requestNow(this.game);
+    if (now?.met && !requestMet(before.train, now.spec.id)) this.toast(`Ready for the ${now.spec.name}`, 'It pays for as long as you keep it up.', 5);
+  }
+
   private expiry(seconds: number): number {
     return performance.now() + seconds * 1000;
   }
@@ -291,6 +297,12 @@ export class Session {
           this.play('place');
           this.rateChanged(event.delta);
           this.flashNewLinks(before);
+          this.praiseRequest(before);
+          break;
+        case 'specialized':
+          this.play('milestone');
+          this.rateChanged(event.delta);
+          this.scene.celebrate(event.id, 'big');
           break;
         case 'bought': {
           this.play('buy');
@@ -314,7 +326,7 @@ export class Session {
           if (event.milestone) {
             const car = findCar(this.game, event.id);
             const name = car ? CAR[car.kind].name : 'This car';
-            this.toast(`Level ${event.milestone}!`, car?.kind === 'guard' ? 'Sturdier than ever.' : `${name} now earns double.`);
+            this.toast(`Level ${event.milestone}!`, car?.kind === 'guard' ? 'Sturdier than ever.' : car && canSpecialize(car) ? `${name} now earns double, and can choose a specialty.` : `${name} now earns double.`);
           }
           break;
         case 'discovered': {

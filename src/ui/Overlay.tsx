@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CAR } from '../content/cars';
 import { formatDelta, formatPercent } from '../core/format';
-import { reportOf, scout, waving } from '../core/game';
+import { canSpecialize, reportOf, scout, waving } from '../core/game';
 import { CAR_HEIGHT, CAR_WIDTH, PITCH } from '../render/cars';
 import { slotX } from '../render/scene';
 import { Breakdown } from './Breakdown';
 import { carName } from './Finds';
-import { WaveIcon } from './icons';
+import { StarIcon, WaveIcon } from './icons';
 import { playing, session, useGame } from './session';
 
 /** Keeps its children over a point in the scene. `at` runs every frame. */
@@ -102,7 +102,7 @@ function Cars() {
 function Tooltip() {
   const { game, ui } = useGame();
   const car = game.train.find((c) => c.id === ui.hovered);
-  if (!car || ui.drag || ui.selected === car.id) return null;
+  if (!car || ui.drag || ui.arrival || ui.selected === car.id) return null;
   return (
     <Pin
       className="front"
@@ -138,6 +138,24 @@ function EmptySlots() {
   });
 }
 
+/** Cars with a specialty to choose. It can wait forever. */
+function Choosers() {
+  const { game, ui } = useGame();
+  if (ui.drag || ui.routes) return null;
+  return game.train.filter((c) => canSpecialize(c) && c.id !== ui.selected).map((car) => (
+    <Pin
+      key={car.id} className="front" at={() => {
+        const p = session.scene.carPosition(car.id);
+        return p && { x: p.x, y: p.y - 92 * session.scene.zoom };
+      }}
+    >
+      <div className="wave-holder">
+        <button className="chooser" data-testid="chooser" aria-label={`${carName(car)} can choose a specialty`} onClick={() => session.select(car.id)}><StarIcon /></button>
+      </div>
+    </Pin>
+  ));
+}
+
 /** Someone aboard would like a word. They wait as long as the trip lasts. */
 function Waver() {
   const { game, ui } = useGame();
@@ -147,7 +165,7 @@ function Waver() {
     <Pin
       className="front" at={() => {
         const p = session.scene.carPosition(wave.car.id);
-        return p && { x: Math.max(30, Math.min(window.innerWidth - 30, p.x)), y: p.y - 104 * session.scene.zoom };
+        return p && { x: Math.max(30, Math.min(window.innerWidth - 30, p.x)), y: p.y - 104 * session.scene.zoom - (canSpecialize(wave.car) ? 30 : 0) };
       }}
     >
       <div className="wave-holder">
@@ -180,6 +198,7 @@ export function Overlay() {
       <LinkLabels />
       <DropLabels />
       <MoreCars />
+      <Choosers />
       <Waver />
     </div>
   );

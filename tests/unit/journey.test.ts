@@ -18,7 +18,7 @@ const game = (train: Car[], over: Partial<GameState> = {}): GameState =>
   ({ ...newGame(0), coins: 1e9, stops: 10, slots: 20, train, nextId: 100, ...over });
 const run = (state: GameState, ...actions: Action[]): GameState => actions.reduce((s, a) => act(s, a).state, state);
 const travel = (state: GameState, kind: RouteKind, encounter: EncounterKind | null): { half: GameState; end: GameState; events: readonly GameEvent[] } => {
-  const ready = { ...state, routes: [{ kind, scenery: 'poppies' as const, encounter }] };
+  const ready = { ...state, routes: [{ kind, scenery: 'poppies' as const, encounter, request: null }] };
   // The encounter begins at 90 seconds and is decided 12 seconds later.
   const half = tick(tick(act(ready, { type: 'startTrip' }).state, 90, 1).state, 12, 1).state;
   const { state: end, events } = tick(half, 78, 2);
@@ -28,7 +28,7 @@ const arrival = (events: readonly GameEvent[]) => events.find((e) => e.type === 
 
 describe('route cards', () => {
   test('all Gentle before the third stop, then one of each, in different places', () => {
-    let s = game(cars('tea'), { stops: 1, trip: { route: { kind: 'gentle', scenery: 'poppies', encounter: null }, elapsed: 179, encounter: null, greeted: 0 } });
+    let s = game(cars('tea'), { stops: 1, trip: { route: { kind: 'gentle', scenery: 'poppies', encounter: null, request: null }, elapsed: 179, encounter: null, greeted: 0, served: 0, home: [] } });
     s = tick(s, 1, 0).state;
     expect(s.routes.map((r) => r.kind)).toEqual(['gentle', 'gentle', 'gentle']);
     s = tick(act(s, { type: 'startTrip' }).state, 180, 0).state;
@@ -91,12 +91,12 @@ describe('encounters', () => {
   test('it happens halfway, to the train as it stands then, exactly as scouted', () => {
     const s = game(cars('tea', 'guard'));
     const { half, events } = travel(s, 'wild', 'storm');
-    expect(half.trip?.encounter).toEqual(scout(s, { kind: 'wild', scenery: 'poppies', encounter: 'storm' }));
+    expect(half.trip?.encounter).toEqual(scout(s, { kind: 'wild', scenery: 'poppies', encounter: 'storm', request: null }));
     expect(events.map((e) => e.type)).toEqual(['arrived']);
     expect(half.stats.encountersLost).toBe(1);
   });
   test('guards moved or upgraded while visitors linger still count', () => {
-    const start = act({ ...game(cars('tea', 'guard')), routes: [{ kind: 'scenic', scenery: 'poppies', encounter: 'storm' }] }, { type: 'startTrip' }).state;
+    const start = act({ ...game(cars('tea', 'guard')), routes: [{ kind: 'scenic', scenery: 'poppies', encounter: 'storm', request: null }] }, { type: 'startTrip' }).state;
     const { state: here, events } = tick(start, 90, 1);
     expect(events).toMatchObject([{ type: 'visitors', report: { won: false } }]);
     const ready = act(here, { type: 'upgrade', id: 2, count: 10 }).state;

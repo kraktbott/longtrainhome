@@ -1,3 +1,5 @@
+import { REQUEST_TUNING } from '../content/requests';
+import { SPECIALTY_LEVEL } from '../content/specialties';
 import type { ReactNode } from 'react';
 import { CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
 import { STAMPS } from '../content/stamps';
@@ -140,6 +142,8 @@ function Notes() {
       <section>
         <h3>Variety</h3>
         <p>Every different kind of car after the first adds {formatPercent(TUNING.varietyPerType)} to the whole train. Guard Cars don’t count.</p>
+        <h3>Specialties and requests</h3>
+        <p>At level {SPECIALTY_LEVEL} a car picks one of two specialties. Switch for free at any stop. From stop {REQUEST_TUNING.fromStop}, one route in three has a request, paid by how much of the trip you keep it up.</p>
         <h3>{TOUCH ? 'Touch' : 'Keys'}</h3>
         {TOUCH ? <p>Swipe to look along the train. Hold a car, then move it. Pull a card up from Build to choose its place. Pinch to zoom.</p> : <p className="keys"><kbd>←</kbd><kbd>→</kbd> pick a car · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move it · <kbd>U</kbd> upgrade · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> routes · <kbd>A</kbd> whole train</p>}
       </section>

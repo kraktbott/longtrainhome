@@ -773,7 +773,7 @@ export function arrive(state: GameState): Result {
   const wish = requestNow(state);
   const request = wish && { id: wish.spec.id, share: wish.share, coins: wish.coins };
   const home = state.trip?.home ?? [];
-  const moved = home.length !== cars || state.train.some((c, i) => c.id !== home[i]);
+  const moved = putBack(state, home) !== null;
   // Requests are picked as if the train were already put back, so the next one isn't met by accident.
   const routes = dealRoutes(stop, dice, state);
   const next = earn(state, cargo + tips + (request?.coins ?? 0));

@@ -21,12 +21,18 @@ test('every panel passes an accessibility check', async ({ page }) => {
   }
   await cars(page).nth(2).click();
   expect(await problems(page), 'car panel').toEqual([]);
+  await tool(page, 'Ask for a parade');
   await page.keyboard.press('Escape');
   await page.getByTestId('choose-route').click();
   expect(await problems(page), 'routes').toEqual([]);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings' }).click();
   expect(await problems(page), 'settings').toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('choose-route').click();
+  await page.getByTestId('set-off').first().click();
+  await expect(page.getByTestId('ask')).toBeVisible();
+  expect(await problems(page), 'a request under way').toEqual([]);
 });
 
 test('the whole loop works with only a keyboard', async ({ page }) => {
