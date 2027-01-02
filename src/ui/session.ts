@@ -609,7 +609,11 @@ export class Session {
     // Resting a finger on a car lifts it. Cards in the tray lift when pulled upward instead, because swiping them scrolls.
     if (touch && this.onTrain(source)) {
       this.scene.movePointer(event.clientX, event.clientY);
-      this.holdTimer = window.setTimeout(() => this.lift(), HOLD_MS);
+      // Finger movement arrives once per frame. After a stutter, let what is waiting arrive before calling it a hold.
+      const { pressed } = this;
+      this.holdTimer = window.setTimeout(() => {
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (pressed && this.pressed === pressed) this.lift(); }));
+      }, HOLD_MS);
     }
   }
 

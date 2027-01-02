@@ -57,6 +57,19 @@ test('swiping across the cars looks along the train without moving one', async (
   await expect(page.getByTestId('car-panel')).toBeHidden();
 });
 
+test('a stutter as a swipe begins does not turn it into a hold', async ({ page }) => {
+  await fiveCars(page);
+  const before = await order(page);
+  const start = await center(cars(page).first());
+  await page.evaluate(() => window.addEventListener('pointerdown', () => requestAnimationFrame(() => {
+    const until = performance.now() + 400;
+    while (performance.now() < until);
+  }), { once: true }));
+  await finger(page, start, { x: start.x + 120, y: start.y + 8 });
+  await expect.poll(async () => (await center(cars(page).first())).x).toBeGreaterThan(start.x + 40);
+  expect(await order(page)).toEqual(before);
+});
+
 test('holding a car lifts it, and it can be moved or stored', async ({ page }) => {
   await fiveCars(page);
   const before = await order(page);
