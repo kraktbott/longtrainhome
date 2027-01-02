@@ -5,7 +5,7 @@
 ## Works
 - Everything in version one, on computers and phones
 - Specialties: two per earning car from level 25, with live previews, switchable at stops
-- Requests: nine kinds, one card in three from stop 5, with live status, pay by share of the trip, and a button to put the train back
+- Requests: nine kinds, on two of the three cards from stop 5, with live status, pay by share of the trip, and a button to put the train back
 - 26 stamps, hints for both features, Notebook notes
 - Save version 4. Samples from versions 1–4 load
 - The simulator picks specialties and serves requests, and flags any specialty that is never worth taking
@@ -18,7 +18,8 @@
 
 ## Known problems
 - Specialties arrive at level 25, so the first 15 minutes or so are still mostly buying and upgrading.
-- The simulator's strong players rarely choose Big Ovens, Dinner Jazz, or Tune-ups. They are close, but may feel like the weaker pick.
+- The simulator's strong players rarely choose Front Garden, Breakfast in Bed, Dinner Jazz, or Tune-ups. They may feel like the weaker pick.
+- Serving a request on a phone takes several drags, because only about four cars are in view.
 - Sound has been measured but never heard by a person.
 - From stop 4 on, every trip lasts 3 minutes, and new cars are far apart (stops 7, 11, 16, 22).
 - The simulated optimizer wins every encounter it prepares for, so guards may be too strong.

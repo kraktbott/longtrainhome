@@ -1,7 +1,7 @@
 import { ENCOUNTER, ROUTE, SCENERY } from '../content/routes';
 import { charmBoost, totalCharm } from '../core/finds';
 import { formatDelta, formatNumber, formatPercent, formatRate } from '../core/format';
-import { canStartTrip, cargoNow, nextUnlock, reportOf, requestMet, requestNow, requestPay, scout, tripLength } from '../core/game';
+import { canStartTrip, cargoNow, nextUnlock, reportOf, requestMet, lineup, requestNow, requestPay, scout, tripLength } from '../core/game';
 import { forecast } from '../core/encounter';
 import { CharmIcon, CoinIcon, GearIcon, RouteIcon } from './icons';
 import { ForecastTag } from './Routes';
@@ -17,10 +17,12 @@ function Ask() {
   const { game } = useGame();
   const wish = requestNow(game);
   if (!wish) return null;
-  const met = requestMet(session.shownTrain(), wish.spec.id);
+  const train = session.shownTrain();
+  const met = requestMet(train, wish.spec.id);
+  const pay = requestPay(game, wish.spec.id, game.trip?.route.kind ?? 'gentle');
   return (
-    <small className={`ask ${met ? 'met' : ''}`} data-testid="ask" title={`${wish.spec.name}: they would like ${wish.spec.wish}. It pays for as long as you keep it up.`}>
-      <i aria-hidden="true">{met ? '✓' : '○'}</i> {wish.spec.short}<span className="visually-hidden">{met ? ', ready' : ', not yet'}</span> <b className="num">{wish.coins > 0 ? `+${formatNumber(wish.coins)}` : `up to ${formatNumber(requestPay(game, wish.spec.id))}`}</b>
+    <small className={`ask ${met ? 'met' : ''}`} data-testid="ask" title={`${wish.spec.name}: they would like ${wish.spec.wish}. Up to ${formatNumber(pay)} for the whole trip.`}>
+      <i aria-hidden="true">{met ? '✓' : '○'}</i> {wish.spec.short}{met ? <span className="visually-hidden">, ready</span> : <em className="num">{wish.spec.status(lineup(train))}</em>} <b className="num">+{formatNumber(wish.coins > 0 ? wish.coins : pay)}</b>
     </small>
   );
 }

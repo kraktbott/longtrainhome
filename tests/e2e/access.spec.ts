@@ -15,7 +15,7 @@ test('every panel passes an accessibility check', async ({ page }) => {
     if (key !== '1') await page.keyboard.press(key);
     expect(await problems(page), `tab ${key}`).toEqual([]);
   }
-  for (const name of [/^Journey/, /^Stamps/]) {
+  for (const name of [/^Specialties/, /^Journey/, /^Stamps/]) {
     await page.getByRole('button', { name }).click();
     expect(await problems(page), String(name)).toEqual([]);
   }

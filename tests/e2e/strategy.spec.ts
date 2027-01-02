@@ -38,7 +38,7 @@ test('a request is served by rearranging, paid on arrival, and the train goes ba
   await expect(page.getByTestId('wish')).toContainText('two Lively cars at the front');
   await page.getByTestId('set-off').first().click();
   const ask = page.getByTestId('ask');
-  await expect(ask).toContainText('not yet');
+  await expect(ask).toContainText('0 of 2');
   await page.keyboard.press('a');
   for (const kind of ['workshop', 'music']) {
     const from = await center(page.locator(`[data-testid=car][data-kind=${kind}]`));
@@ -56,7 +56,9 @@ test('a request is served by rearranging, paid on arrival, and the train goes ba
   await expect(arrival).toBeVisible({ timeout: 15_000 });
   await tool(page, '1× speed');
   await expect(page.getByTestId('served')).toContainText('for Station Parade');
-  await arrival.getByRole('button', { name: 'Put the train back' }).click();
+  // Closing the card keeps the way back open.
+  await arrival.getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('put-back').click();
   await expect.poll(() => order(page)).toEqual(before);
-  await expect(arrival).toBeHidden();
+  await expect(page.getByTestId('put-back')).toBeHidden();
 });

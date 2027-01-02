@@ -79,7 +79,7 @@ for (const car of CARS.filter((c) => c.base > 0)) {
 
 const strong = all.optimizer ?? [];
 const value = median(strong.map((r) => r.layoutValue));
-if (value < 1.4 || value > 1.8) problems.push(`strong layout is worth ${value.toFixed(2)}x (target 1.4-1.8x)`);
+if (value < 1.5 || value > 2) problems.push(`strong layout is worth ${value.toFixed(2)}x (target 1.5-2x)`);
 if (median(strong.map((r) => r.typesThatMatter)) < 6) problems.push('fewer than 6 car types matter in the strongest train');
 for (const run of strong) {
   const missing = CARS.filter((c) => c.base > 0 && !run.state.train.some((t) => t.kind === c.kind));

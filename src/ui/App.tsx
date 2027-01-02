@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Arrival, EncounterBanner } from './Arrival';
+import { Arrival, EncounterBanner, PutBack } from './Arrival';
 import { CarPanel } from './CarPanel';
 import { Dialogs } from './Dialogs';
 import DevPanel from './DevPanel';
@@ -151,6 +151,7 @@ export function App() {
       <Tray />
       <Routes />
       <Arrival />
+      <PutBack />
       <EncounterBanner />
       <TooltipLayer />
       <Dialogs />

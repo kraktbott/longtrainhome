@@ -4,7 +4,7 @@ import { REQUEST, REQUEST_TUNING, REQUESTS, type RequestId } from '../../src/con
 import { SPECIALTIES, SPECIALTY_LEVEL } from '../../src/content/specialties';
 import { trainReport, type Earner } from '../../src/core/economy';
 import { nextHint } from '../../src/core/advice';
-import { act, canSpecialize, deal, newGame, previewSpecialty, rateOf, requestMet, requestNow, requestPay, tick, type Action, type Car, type GameState } from '../../src/core/game';
+import { act, bestSpecialtySpot, canSpecialize, lineup, deal, newGame, previewSpecialty, rateOf, requestMet, requestNow, requestPay, tick, type Action, type Car, type GameState } from '../../src/core/game';
 
 type Made = CarKind | [CarKind, string];
 const line = (...kinds: Made[]): (Car & Earner)[] =>
@@ -24,13 +24,21 @@ describe('specialties', () => {
   test('the numbers in the words are the numbers in the rules', () => {
     for (const s of Object.values(SPECIALTIES).flat()) {
       const said = [...s.text.matchAll(/(\d+)%/g)].map((m) => Number(m[1]));
-      const real = [s.own, s.last, s.row, s.near?.each, s.aboard?.each, s.kinds, s.gift?.each].filter((n) => n !== undefined).map((n) => Math.round(n * 100));
+      const real = [s.own, s.first, s.last, s.row, s.near?.each, s.without?.bonus, s.aboard?.each, s.kinds, s.gift?.each].filter((n) => n !== undefined).map((n) => Math.round(n * 100));
       expect(said, s.name).toEqual(real);
     }
   });
   test('steady ones work anywhere', () => {
-    expect(own(0, ['greenhouse', 'hothouse'])).toBeCloseTo(0.35);
-    expect(trainReport(line(['greenhouse', 'hothouse'])).total).toBeCloseTo(trainReport(line('greenhouse')).total * 1.35);
+    expect(own(0, ['sleeper', 'soundproof'])).toBeCloseTo(0.2);
+    expect(trainReport(line(['sleeper', 'soundproof'])).total).toBeCloseTo(trainReport(line('sleeper')).total * 1.2);
+  });
+  test('Front Garden only as the first car', () => {
+    expect(own(0, ['greenhouse', 'porch'], 'tea')).toBeCloseTo(1.2);
+    expect(own(1, 'tea', ['greenhouse', 'porch'])).toBe(0);
+  });
+  test('a Headliner wants the stage alone', () => {
+    expect(own(0, ['music', 'headliner'], 'tea', 'tea', 'workshop')).toBeCloseTo(0.35);
+    expect(own(0, ['music', 'headliner'], 'tea', 'workshop')).toBe(0);
   });
   test('Clear Skies only as the last car', () => {
     expect(own(1, 'tea', ['observatory', 'clear'])).toBeCloseTo(0.7);
@@ -42,8 +50,8 @@ describe('specialties', () => {
   });
   test('nearby, aboard, and kinds', () => {
     expect(own(2, 'library', 'tea', ['aquarium', 'lagoon'], 'sleeper', 'sleeper', 'sleeper')).toBeCloseTo(0.6);
-    expect(own(0, ['bakery', 'market'], ...new Array<CarKind>(7).fill('aquarium'))).toBeCloseTo(0.5);
-    expect(own(0, ['library', 'archive'], 'library', 'tea', 'sleeper', 'guard')).toBeCloseTo(0.08);
+    expect(own(0, ['bakery', 'market'], ...new Array<CarKind>(7).fill('aquarium'))).toBeCloseTo(0.3);
+    expect(own(0, ['library', 'archive'], 'library', 'tea', 'sleeper', 'guard')).toBeCloseTo(0.06);
   });
   test('gifts reach as far as they say, and never the same kind', () => {
     expect(gifts(2, ['tea', 'cocoa'], 'tea', 'library', ['tea', 'trolley'])).toEqual([0.2, 0.15]);
@@ -54,7 +62,7 @@ describe('specialties', () => {
     expect(trainReport(line('music', 'sleeper')).links[0]?.effect).toBeLessThan(0);
     expect(trainReport(line('music', ['sleeper', 'soundproof'], 'music')).links.filter((l) => l.effect < 0)).toEqual([]);
   });
-  test('one that does not belong to the car does nothing', () => expect(own(0, ['tea', 'hothouse'])).toBe(0));
+  test('one that does not belong to the car does nothing', () => expect(own(0, ['tea', 'porch'])).toBe(0));
 });
 
 describe('choosing a specialty', () => {
@@ -75,6 +83,22 @@ describe('choosing a specialty', () => {
     expect(chosen.train[0]?.specialty).toBe('trolley');
     expect(act(chosen, { type: 'specialize', id: 1, specialty: 'cocoa' }).state).toBe(chosen);
     expect(run({ ...chosen, trip: null }, { type: 'specialize', id: 1, specialty: 'cocoa' }).train[0]?.specialty).toBe('cocoa');
+  });
+  test('undo takes back a choice before it takes back an earlier move', () => {
+    const moved = run(ready, { type: 'place', source: { id: 1 }, index: 1 });
+    const chosen = run(moved, { type: 'specialize', id: 1, specialty: 'trolley' });
+    const once = run(chosen, { type: 'undo' });
+    expect(once.train).toEqual(moved.train);
+    expect(run(once, { type: 'undo' }).train).toEqual(ready.train);
+    const switched = run(chosen, { type: 'specialize', id: 1, specialty: 'cocoa' }, { type: 'undo' });
+    expect(switched.train).toEqual(chosen.train);
+  });
+  test('the promise for its best place can be kept by moving it', () => {
+    const s = game(line('tea', 'library', 'greenhouse', 'music', 'bakery'));
+    const most = bestSpecialtySpot(s, 3, 'porch');
+    const tries = [0, 1, 2, 3, 4].map((index) => rateOf(run(s, { type: 'specialize', id: 3, specialty: 'porch' }, { type: 'place', source: { id: 3 }, index })) - rateOf(s));
+    expect(Math.max(...tries)).toBeCloseTo(most);
+    expect(s.train.every((c) => !c.specialty)).toBe(true);
   });
   test('it goes into storage and comes back with the car', () => {
     const stored = run(ready, { type: 'specialize', id: 1, specialty: 'trolley' }, { type: 'store', id: 1 });
@@ -99,6 +123,14 @@ describe('requests', () => {
     expect(requestMet(line(...met), id as RequestId)).toBe(true);
     expect(requestMet(line(...short), id as RequestId)).toBe(false);
     expect(REQUEST[id as RequestId].met([])).toBe(false);
+    for (const t of [short, []]) expect(REQUEST[id as RequestId].status(lineup(line(...t)))).toMatch(/\w/);
+  });
+  test('what is missing is said in a few words', () => {
+    const says = (id: RequestId, ...kinds: CarKind[]) => REQUEST[id].status(lineup(line(...kinds)));
+    expect(says('nap', 'library', 'sleeper', 'tea', 'library')).toBe('2 of 4');
+    expect(says('parade', 'tea', 'music')).toBe('1 of 2');
+    expect(says('hush', 'library', 'music', 'library', 'music')).toBe('3 touching');
+    expect(says('mixed', 'library', 'music', 'tea')).toBe('3 of 8 cars');
   });
   test('whatever is called possible can really be arranged', () => {
     // Every order of small mixed sets is tried, so a promise the cars cannot keep would show.
@@ -114,16 +146,17 @@ describe('requests', () => {
       }
     }
   });
-  test('one card in three from the fifth stop, never one already met or impossible', () => {
-    const owner = game(line('music', 'workshop', 'library', 'sleeper', 'tea'));
+  test('two different ones from the fifth stop, never one already met or impossible', () => {
+    const owner = game(line('music', 'workshop', 'library', 'sleeper', 'tea', 'tea'));
     const seen = new Set<string>();
     for (let seed = 1; seed <= 300; seed += 1) {
       expect(deal(REQUEST_TUNING.fromStop - 1, seed, owner).routes.every((r) => r.request === null)).toBe(true);
       const asked = deal(REQUEST_TUNING.fromStop, seed, owner).routes.flatMap((r) => r.request ?? []);
-      expect(asked).toHaveLength(1);
+      expect(asked).toHaveLength(2);
+      expect(asked[0]).not.toBe(asked[1]);
       asked.forEach((id) => seen.add(id));
     }
-    expect([...seen].sort()).toEqual(['hush', 'snack'].sort());
+    expect([...seen].sort()).toEqual(['bookends', 'hush', 'snack'].sort());
   });
 });
 
@@ -138,7 +171,7 @@ describe('a trip with a request', () => {
     expect(requestNow(s)).toMatchObject({ met: false, coins: 0 });
     s = arrange(s);
     expect(requestNow(s)?.met).toBe(true);
-    const full = requestPay(s, 'parade');
+    const full = requestPay(s, 'parade', 'gentle');
     expect(full).toBeCloseTo(rateOf(s) * REQUEST.parade.seconds);
     const { state, events } = tick(s, 135, 0);
     const arrived = events.find((e) => e.type === 'arrived');
@@ -147,6 +180,10 @@ describe('a trip with a request', () => {
     expect(arrived.request?.share).toBeCloseTo(0.75);
     expect(arrived.request?.coins).toBeCloseTo(full * 0.75);
     expect(state.stats.requestsServed).toBe(1);
+  });
+  test('harder roads pay more for it', () => {
+    const s = game(cars);
+    expect(requestPay(s, 'nap', 'wild')).toBeCloseTo(requestPay(s, 'nap', 'gentle') * 1.5);
   });
   test('ignoring it costs nothing', () => {
     const plain = tick(start(null), 180, 0);

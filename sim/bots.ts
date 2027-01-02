@@ -1,6 +1,6 @@
 import { CAR, CARS, type CarKind } from '../src/content/cars';
 import { TUNING } from '../src/content/tuning';
-import { REQUEST } from '../src/content/requests';
+import { REQUEST, REQUEST_TUNING } from '../src/content/requests';
 import { SPECIALTIES } from '../src/content/specialties';
 import { FIND, FINDS, type PassengerId, type TrinketId } from '../src/content/finds';
 import { PAINTS } from '../src/content/looks';
@@ -126,7 +126,7 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
     // A request adds its seconds of pay to the trip's own.
     const worth = (cars: readonly Car[]) => {
       const train = withGuards(cars);
-      return rateOf(state, train) * (request && requestMet(train, request) ? 1 + REQUEST[request].seconds / 180 : 1);
+      return rateOf(state, train) * (request && requestMet(train, request) ? 1 + (REQUEST[request].seconds * REQUEST_TUNING.routePay[state.trip?.route.kind ?? 'gentle']) / 180 : 1);
     };
     let pool = all.filter((c) => c.kind !== 'guard');
     const space = state.slots - guards.length;

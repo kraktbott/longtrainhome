@@ -66,8 +66,8 @@ export function Arrival() {
         <div className="cargo served" data-testid="served">
           <span>{asked.coins > 0
             ? <><CoinIcon size={18} /> <b className="num">{formatNumber(asked.coins)}</b> <small className="good">for {REQUEST[asked.id].name}, kept up for {percent(asked.share)} of the trip</small></>
-            : <small>{REQUEST[asked.id].name} will have to wait for another day.</small>}</span>
-          {home && <button className="plain" onClick={() => { session.dispatch({ type: 'putBack', train: home }); session.setUi({ arrival: null }); }}>Put the train back</button>}
+            : <small>{REQUEST[asked.id].name} went without {REQUEST[asked.id].wish}. Nothing lost.</small>}</span>
+          {home && <button className="plain" onClick={() => { session.putBack(); }}>Put the train back</button>}
         </div>
       )}
       <Found result={arrival.find} />
@@ -75,6 +75,13 @@ export function Arrival() {
       {arrival.unlocked.length > 0 && <p className="unlocked">The <b>{arrival.unlocked.map((k) => CAR[k].name).join(' and ')}</b> is now for sale.</p>}
     </section>
   );
+}
+
+/** The way back stays on offer until the next trip, even with the arrival card closed. */
+export function PutBack() {
+  const { ui } = useGame();
+  if (!ui.home || ui.arrival || ui.drag || ui.routes) return null;
+  return <button className="plain put-back" data-testid="put-back" onClick={() => session.putBack()}>Put the train back</button>;
 }
 
 export function EncounterBanner() {

@@ -41,8 +41,8 @@ function Card({ route, index }: { route: RouteCard; index: number }) {
         ? <><b>{ENCOUNTER[met.kind].name}</b> {ENCOUNTER[met.kind].plan} {ENCOUNTER[met.kind].targets}. {REWARD[met.kind]}.</>
         : place?.line}</p>
       {wish && (
-        <p className="wish" data-testid="wish">
-          <b>{wish.name}</b> {wish.story} They would like {wish.wish}. <strong className="num">Up to +{formatNumber(requestPay(game, wish.id))}</strong>{requestMet(game.train, wish.id) && ', and your train is ready'}
+        <p className="wish" data-testid="wish" title={`${wish.story} You have the cars for it.`}>
+          <b>{wish.name}:</b> {wish.wish}. <strong className="num">Up to +{formatNumber(requestPay(game, wish.id, route.kind))}</strong>{requestMet(game.train, wish.id) && <span className="good"> Your train is ready.</span>}
         </p>
       )}
       {met && (

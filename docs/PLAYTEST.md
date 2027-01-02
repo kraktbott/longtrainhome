@@ -5,10 +5,11 @@
 Your train is still there. Nothing about it changed, but its cars may have choices waiting.
 
 ## First 10–20 minutes
-1. Look for orange **stars** over your cars. Click one and compare the two specialties. The number under each is what it would add right where the car stands.
+1. Look for orange **stars** over your cars. Click one and compare the two specialties. The numbers show what each adds where the car stands, and what it could add in its best spot. Finding that spot is the puzzle.
 2. Move a car with a specialty and watch the numbers change.
-3. Press **Choose a route** and find the card with a **request**. Set off, arrange the train the way they ask, and keep it that way.
+3. Press **Choose a route** and compare the two **requests**. If one looks worth it, set off and arrange the train the way they ask.
 4. On arrival, press **Put the train back**.
+5. Plan ahead with the new **Specialties** page in the Notebook.
 
 ## Want to skip ahead?
 https://kraktbott.github.io/longtrainhome/?dev=1 has a separate test save, so your real train is safe. Press **Ten for a trip**, then **Ask for a parade**.

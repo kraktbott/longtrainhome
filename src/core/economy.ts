@@ -1,6 +1,6 @@
 import {
   CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS,
-  type CarKind, type SecretPair,
+  type CarKind, type CarType, type SecretPair,
 } from '../content/cars';
 import type { TrinketId } from '../content/finds';
 import { SPECIALTIES, specialtyOf, type Specialty } from '../content/specialties';
@@ -182,15 +182,20 @@ function farEffect(cars: readonly Earner[], i: number, other: number): number {
 function specialtyBonus(cars: readonly Earner[], i: number, s: Specialty, earningTypes: number): number {
   const typeAt = (n: number) => { const c = cars[n]; return c ? CAR[c.kind].type : undefined; };
   let bonus = (s.own ?? 0) + (s.kinds ?? 0) * (earningTypes - 1);
+  if (s.first && i === 0) bonus += s.first;
   if (s.last && i === cars.length - 1) bonus += s.last;
   if (s.row) {
     const kinds = new Set([cars[i]?.kind]);
     for (const step of [-1, 1]) for (let n = i + step; typeAt(n) === typeAt(i); n += step) kinds.add(cars[n]?.kind);
     bonus += s.row * (kinds.size - 1);
   }
-  if (s.near) {
-    for (let n = i - s.near.reach; n <= i + s.near.reach; n += 1) if (n !== i && typeAt(n) === s.near.type) bonus += s.near.each;
-  }
+  const around = (type: CarType, reach: number) => {
+    let found = 0;
+    for (let n = i - reach; n <= i + reach; n += 1) if (n !== i && typeAt(n) === type) found += 1;
+    return found;
+  };
+  if (s.near) bonus += s.near.each * around(s.near.type, s.near.reach);
+  if (s.without && around(s.without.type, s.without.reach) === 0) bonus += s.without.bonus;
   if (s.aboard) {
     const { type, each, most } = s.aboard;
     let others = typeAt(i) === type ? -1 : 0;

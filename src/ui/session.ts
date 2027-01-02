@@ -63,6 +63,8 @@ export interface Ui {
   /** The route card being looked at, so its targets can be marked on the train. */
   readonly scouting: number | null;
   readonly arrival: Extract<GameEvent, { type: 'arrived' }> | null;
+  /** The order to go back to after serving a request, until the next trip. */
+  readonly home: readonly number[] | null;
   /** The find shown in the Finds tab. */
   readonly find: FindId | null;
   /** The arrival gate of the next region is on screen. */
@@ -82,7 +84,7 @@ export const playing = (game: GameState) => {
 };
 
 export type Graphics = 'auto' | 'full' | 'light';
-export type NotebookPage = 'notes' | 'journey' | 'stamps';
+export type NotebookPage = 'notes' | 'specialties' | 'journey' | 'stamps';
 
 export interface Snapshot {
   readonly game: GameState;
@@ -146,7 +148,7 @@ export class Session {
       ui: {
         panel: game.train.length === 0 ? 'build' : null, settings: false, selected: null, hovered: null, drag: null,
         toasts: [], flashes: [], rateChange: null, discovery: null, away: null, elsewhere: false, saveFailed: false,
-        showingAll: false, pictures: {}, routes: false, scouting: null, arrival: null, find: null, gate: false, postcard: null, page: 'notes',
+        showingAll: false, pictures: {}, routes: false, scouting: null, arrival: null, home: null, find: null, gate: false, postcard: null, page: 'notes',
       },
     };
     if (loaded.status === 'restored') this.toast('Your save was damaged', 'The backup from your last stop is running instead, so a little may be missing.', 20);
@@ -256,6 +258,12 @@ export class Session {
     return true;
   };
 
+  putBack(): void {
+    const { home } = this.ui;
+    this.setUi({ arrival: null, home: null });
+    if (home) this.dispatch({ type: 'putBack', train: home });
+  }
+
   /** Says so when a move has just made the train what the next town asked for. */
   private praiseRequest(before: GameState): void {
     const now = requestNow(this.game);
@@ -343,7 +351,7 @@ export class Session {
         }
         case 'departed':
           this.play('depart');
-          this.setUi({ routes: false, scouting: null, arrival: null });
+          this.setUi({ routes: false, scouting: null, arrival: null, home: null });
           break;
         case 'styled':
           this.play('paint');
@@ -366,7 +374,7 @@ export class Session {
           break;
         case 'arrived':
           this.scene.endVisit();
-          this.setUi({ arrival: event });
+          this.setUi({ arrival: event, home: event.home });
           backUp(window.localStorage, this.key, this.game);
           // Asks the browser not to clear the save when it tidies up. Firefox would interrupt with a question, so it is left alone.
           if (event.stop === 5 && !navigator.userAgent.includes('Firefox')) void navigator.storage?.persist?.().catch(() => false);
@@ -507,7 +515,7 @@ export class Session {
   replaceGame(game: GameState): void {
     this.setGame(game);
     this.scene.panelOpen = false;
-    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null, routes: false, scouting: null, arrival: null, gate: false, postcard: null });
+    this.setUi({ selected: null, drag: null, away: null, discovery: null, flashes: [], rateChange: null, routes: false, scouting: null, arrival: null, home: null, gate: false, postcard: null });
     this.showTrain();
     this.save();
   }

@@ -55,6 +55,8 @@ interface Layout {
   readonly storage: readonly number[];
   /** What each car wore, when the step also changed looks. */
   readonly looks?: ReadonlyMap<number, Look | undefined>;
+  /** The specialty a car had, when the step changed it. */
+  readonly trained?: { readonly id: number; readonly specialty: string | undefined };
 }
 
 export interface GameState {
@@ -164,16 +166,16 @@ export interface Result {
   readonly events: readonly GameEvent[];
 }
 
-const lineup = (cars: readonly Car[]) => cars.map((c) => ({ kind: c.kind, type: CAR[c.kind].type }));
+export const lineup = (cars: readonly Car[]) => cars.map((c) => ({ kind: c.kind, type: CAR[c.kind].type }));
 
 export const requestMet = (train: readonly Car[], id: RequestId): boolean => REQUEST[id].met(lineup(train));
 
 type Owner = Pick<GameState, 'train' | 'storage' | 'slots'>;
 
 /** A request this player has the cars for, and isn't already meeting by accident. */
-function pickRequest(owner: Owner, dice: Dice, old: readonly RouteCard[]): RequestId | null {
+function pickRequest(owner: Owner, dice: Dice, taken: readonly (RequestId | null)[]): RequestId | null {
   const owned = lineup([...owner.train, ...owner.storage]);
-  const open = REQUESTS.filter((r) => r.possible(owned, owner.slots) && !old.some((c) => c.request === r.id) && !requestMet(owner.train, r.id));
+  const open = REQUESTS.filter((r) => r.possible(owned, owner.slots) && !taken.includes(r.id) && !requestMet(owner.train, r.id));
   return open.length ? dice.pick(open).id : null;
 }
 
@@ -181,11 +183,15 @@ function pickRequest(owner: Owner, dice: Dice, old: readonly RouteCard[]): Reque
 function dealRoutes(stops: number, dice: Dice, owner: Owner, old: readonly RouteCard[] = []): RouteCard[] {
   const places = SCENERY.map((s) => s.id);
   const kinds: readonly RouteKind[] = stops < ENCOUNTER_TUNING.opensAt ? ['gentle', 'gentle', 'gentle'] : ['gentle', 'scenic', 'wild'];
-  const asked = stops >= REQUEST_TUNING.fromStop ? dice.pick([0, 1, 2]) : -1;
+  // Two towns ask for different things, so there is something to weigh.
+  const asked = [0, 1, 2];
+  while (asked.length > (stops >= REQUEST_TUNING.fromStop ? REQUEST_TUNING.cards : 0)) asked.splice(asked.indexOf(dice.pick(asked)), 1);
+  const asking: (RequestId | null)[] = [];
+  const wish = () => { const id = pickRequest(owner, dice, [...asking, ...old.map((c) => c.request)]); asking.push(id); return id; };
   return kinds.map((kind, i) => {
     const scenery = dice.pick(places.filter((p) => p !== old[i]?.scenery));
     places.splice(places.indexOf(scenery), 1);
-    return { kind, scenery, encounter: ROUTE[kind].danger > 0 ? dice.pick(ENCOUNTER_KINDS.filter((e) => e !== old[i]?.encounter)) : null, request: i === asked ? pickRequest(owner, dice, old) : null };
+    return { kind, scenery, encounter: ROUTE[kind].danger > 0 ? dice.pick(ENCOUNTER_KINDS.filter((e) => e !== old[i]?.encounter)) : null, request: asked.includes(i) ? wish() : null };
   });
 }
 
@@ -272,8 +278,8 @@ export function cargoNow(state: GameState): number {
 }
 
 /** What a request pays at today's earnings if it is kept up for this share of the trip. */
-export const requestPay = (state: GameState, id: RequestId, share = 1, train: readonly Car[] = state.train): number =>
-  rateOf(state, train) * REQUEST[id].seconds * share;
+export const requestPay = (state: GameState, id: RequestId, route: RouteKind, share = 1): number =>
+  rateOf(state) * REQUEST[id].seconds * REQUEST_TUNING.routePay[route] * share;
 
 /** The request being carried, and how it is going. Null without one. */
 export function requestNow(state: GameState): { readonly spec: RequestSpec; readonly met: boolean; readonly share: number; readonly coins: number } | null {
@@ -281,7 +287,7 @@ export function requestNow(state: GameState): { readonly spec: RequestSpec; read
   const id = trip?.route.request;
   if (!trip || !id) return null;
   const share = Math.min(1, trip.served / tripLength(state));
-  return { spec: REQUEST[id], met: requestMet(state.train, id), share, coins: requestPay(state, id, share) };
+  return { spec: REQUEST[id], met: requestMet(state.train, id), share, coins: requestPay(state, id, trip.route.kind, share) };
 }
 
 /** True once a car can take a specialty and hasn't. */
@@ -523,6 +529,11 @@ function undo(state: GameState): Result | null {
     const car = all.get(id);
     all.delete(id);
     if (!car) return [];
+    if (last.trained?.id === id) {
+      const untrained = { ...car };
+      delete (untrained as { specialty?: string }).specialty;
+      return [last.trained.specialty ? specialized(untrained, last.trained.specialty) : untrained];
+    }
     if (!last.looks?.has(id)) return [car];
     const before: Car = { ...car };
     const look = last.looks.get(id);
@@ -560,13 +571,23 @@ function upgrade(state: GameState, id: number, count: 1 | 10 | 'max'): Result | 
   }]);
 }
 
+/** The most this specialty could add if the car were moved to its best place. It says how much, never where. */
+export function bestSpecialtySpot(state: GameState, id: number, specialty: string): number {
+  const car = state.train.find((c) => c.id === id);
+  if (!car) return 0;
+  const rest = state.train.filter((c) => c !== car);
+  const rates = state.train.map((_, i) => rateOf(state, [...rest.slice(0, i), specialized(car, specialty), ...rest.slice(i)]));
+  return Math.max(...rates) - rateOf(state);
+}
+
 function specialize(state: GameState, id: number, specialty: string): Result | null {
   const car = findCar(state, id);
   if (!car || car.level < SPECIALTY_LEVEL || car.specialty === specialty || !SPECIALTIES[car.kind]?.some((s) => s.id === specialty)) return null;
   // The first choice can be made any time. Changing it waits for a stop, so each trip is a small commitment.
   if (car.specialty && state.trip) return null;
   const delta = previewSpecialty(state, id, specialty);
-  return settle(everyCar(state, (c) => (c.id === id ? specialized(c, specialty) : c)), [{ type: 'specialized', id, delta }]);
+  const history = [...state.history, { ...layoutOf(state), trained: { id, specialty: car.specialty } }].slice(-TUNING.undoLimit);
+  return settle({ ...everyCar(state, (c) => (c.id === id ? specialized(c, specialty) : c)), history }, [{ type: 'specialized', id, delta }]);
 }
 
 /** Restores an earlier order. Cars bought since keep their place at the back while there is room. */
