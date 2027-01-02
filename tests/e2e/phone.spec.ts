@@ -103,6 +103,12 @@ for (const [width, height] of [[360, 560], [390, 664], [667, 331], [844, 390], [
       await tab(page, name).tap();
       await fits('.tray-panel');
     }
+    for (const name of [/^Journey/, /^Stamps/]) {
+      await page.getByRole('button', { name }).tap();
+      await fits('.tray-panel');
+      // Pages scroll up and down, never sideways.
+      expect(await page.locator('.tray-panel').evaluate((el) => el.scrollWidth - el.clientWidth), String(name)).toBeLessThanOrEqual(1);
+    }
     await tab(page, 'Notebook').tap();
     await center(cars(page).first());
     await cars(page).first().tap();

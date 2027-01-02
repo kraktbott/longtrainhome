@@ -499,3 +499,12 @@ body, .tab, .buy, .plain { touch-action: manipulation; -webkit-touch-callout: no
   .dialog.gate { max-width: 500px; }
   .postcard img { max-height: 55dvh; }
 }
+@media (max-width: 1023px) and (min-width: 641px), (max-height: 500px) and (min-width: 641px) {
+  .stamps ul { grid-template-columns: repeat(6, minmax(0, 112px)); }
+  .journey { gap: 20px; }
+  .journey section { width: auto; flex: 1; min-width: 0; }
+  .book { width: 100%; }
+}
+@media (max-height: 500px) {
+  .gate-art { width: auto; height: 30dvh; margin: 0 auto; }
+}

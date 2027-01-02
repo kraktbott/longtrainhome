@@ -1,5 +1,6 @@
 // Plays the real game in a browser from an empty save to the end of the region, at 120x speed, using only the interface.
 import { chromium } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { build, preview } from 'vite';
 
 await build({ logLevel: 'error' });
@@ -19,7 +20,7 @@ await page.waitForSelector('.card img[src]');
 await page.getByRole('button', { name: '120× speed' }).click();
 
 const read = () => page.evaluate(() => {
-  const save = JSON.parse(localStorage.getItem('long-train-home.test-save') ?? 'null') as { game: { stops: number; coins: number; goalReached: boolean; train: unknown[]; pairsFound: string[]; collection: { found: Record<string, number> }; stats: { activeSeconds: number; bestRate: number; encountersWon: number; encountersLost: number; trips: Record<string, number> } } } | null;
+  const save = JSON.parse(localStorage.getItem('long-train-home.test-save') ?? 'null') as { game: { stops: number; coins: number; goalReached: boolean; train: unknown[]; stamps: string[]; pairsFound: string[]; collection: { found: Record<string, number> }; stats: { activeSeconds: number; bestRate: number; encountersWon: number; encountersLost: number; trips: Record<string, number> } } } | null;
   return save?.game ?? null;
 });
 const started = Date.now();
@@ -42,6 +43,7 @@ while (Date.now() - started < 100_000) {
       target?.click();
       return Boolean(target);
     };
+    click('[data-testid=wave]');
     // The dearest route the guards can handle, or the gentle one.
     if (document.querySelector('[data-testid=routes]')) {
       const cards = [...document.querySelectorAll<HTMLElement>('[data-testid=route]')];
@@ -88,7 +90,10 @@ while (Date.now() - started < 100_000) {
   saving = (game?.stops ?? 0) >= 30;
 }
 const end = await read();
-console.log(end?.goalReached ? 'Reached the end of the region.' : 'Did NOT reach the end.', `Secret pairs: ${end?.pairsFound.join(', ')}. Trips: ${JSON.stringify(end?.stats.trips)}. Encounters won ${end?.stats.encountersWon}, lost ${end?.stats.encountersLost}. Finds: ${Object.keys(end?.collection.found ?? {}).length}. Problems: ${problems.length ? problems.join(' | ') : 'none'}`);
+console.log(end?.goalReached ? 'Reached the end of the region.' : 'Did NOT reach the end.', `Secret pairs: ${end?.pairsFound.join(', ')}. Trips: ${JSON.stringify(end?.stats.trips)}. Encounters won ${end?.stats.encountersWon}, lost ${end?.stats.encountersLost}. Finds: ${Object.keys(end?.collection.found ?? {}).length}. Stamps: ${end?.stamps.length}. Problems: ${problems.length ? problems.join(' | ') : 'none'}`);
+// The finished game doubles as a sample save for each released version.
+mkdirSync('.shots', { recursive: true });
+writeFileSync('.shots/playthrough-save.json', await page.evaluate(() => localStorage.getItem('long-train-home.test-save') ?? ''));
 await page.screenshot({ path: '.shots/playthrough-end.png' });
 await browser.close();
 await server.close();

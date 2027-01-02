@@ -137,7 +137,7 @@ export class Scene {
     if (this.lowQuality || on === this.plain) return;
     this.plain = on;
     const { width, height } = this.app.screen;
-    this.app.renderer.resize(width, height, on ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.app.renderer.resize(width, height, Math.min(window.devicePixelRatio || 1, on ? 1.25 : 2));
     this.layout();
   }
 
