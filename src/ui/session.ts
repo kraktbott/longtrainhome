@@ -620,6 +620,8 @@ export class Session {
 
   private pointerMove(event: PointerEvent): void {
     if (!event.isPrimary) return;
+    // The button came up somewhere we never heard about, such as outside the window.
+    if (event.pointerType === 'mouse' && event.buttons === 0 && (this.pressed || this.ui.drag)) this.cancelDrag();
     if (this.swipeX !== null) {
       this.scene.panBy(event.clientX - this.swipeX);
       this.swipeX = event.clientX;

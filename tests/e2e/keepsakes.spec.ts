@@ -35,7 +35,8 @@ test('the notebook shows records and stamps, and makes a postcard to download or
   await page.getByRole('button', { name: 'Make a postcard' }).click();
   const card = page.getByRole('dialog', { name: 'Your postcard' });
   const picture = card.getByRole('img');
-  await expect(picture).toHaveAttribute('alt', /10 cars/);
+  // Turning a large picture into a file takes a while without a graphics card.
+  await expect(picture).toHaveAttribute('alt', /10 cars/, { timeout: 20_000 });
   const size = await picture.evaluate(async (el: HTMLImageElement) => { await el.decode(); return [el.naturalWidth, el.naturalHeight]; });
   expect(size[0]).toBeGreaterThan(1600);
   // A blank or broken picture has almost no colors in it.

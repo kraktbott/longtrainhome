@@ -251,6 +251,7 @@ function PostcardView({ card }: { card: HTMLCanvasElement }) {
   };
   return (
     <Dialog title="Your postcard" kind="postcard" onClose={() => session.setUi({ postcard: null })}>
+      {!image && <div className="developing" style={{ aspectRatio: `${card.width} / ${card.height}` }}>{message ? '' : 'Developing your postcard…'}</div>}
       {image && <img src={image.url} alt={`${trainTitle(game)}. ${postcardFacts(game)}`} />}
       <div className="row">
         {canShare && <button className="buy" onClick={() => { navigator.share({ files: [file] }).catch(() => undefined); }}>Share</button>}
