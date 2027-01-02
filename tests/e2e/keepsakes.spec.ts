@@ -17,8 +17,11 @@ test('reaching the gate shows it, stamps it, and lets the train carry on', async
   await tool(page, 'Reach the gate');
   const gate = page.getByRole('dialog', { name: 'The Lantern Coast' });
   await expect(gate).toContainText('The line continues soon');
+  // Notices wait for the gate to close instead of passing unseen behind it.
+  await expect(page.getByTestId('toast')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(gate).toBeHidden();
+  await expect(page.getByTestId('toast').filter({ hasText: 'stamps' })).toBeVisible();
   const { game } = await readSave(page, TEST_SAVE) as unknown as { game: { coins: number; stamps: string[]; goalReached: boolean } };
   expect(game.stamps).toContain('gate');
   expect(game.coins).toBeGreaterThanOrEqual(100_000_000);

@@ -188,7 +188,7 @@ function Messages() {
   return (
     <div className={`messages ${ui.panel || ui.selected !== null ? 'busy' : ''} ${ui.selected !== null && ui.panel !== 'decorate' ? 'beside' : ''}`} aria-live="polite">
       {ui.saveFailed && <div className="toast warn"><b>This browser isn’t saving your game</b><span>Export a copy in Settings before you close this page.</span></div>}
-      {ui.toasts.map((t) => (
+      {!session.covered && ui.toasts.map((t) => (
         <div key={t.key} className="toast" data-testid="toast"><b>{t.text}</b>{t.detail && <span>{t.detail}</span>}</div>
       ))}
       {hint && !ui.drag && ui.toasts.length === 0 && !ui.discovery && !ui.arrival && !ui.routes && !playing(game) && (hint === 'first-car' || session.hintIsFresh(hint)) && <div className="hint" data-testid="hint">{HINTS[hint]}</div>}

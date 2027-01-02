@@ -405,9 +405,20 @@ export class Session {
     }
   }
 
+  /** Something large sits where notices appear. They wait until it is gone, so a new stamp is never missed. */
+  get covered(): boolean {
+    const { arrival, discovery, away, settings, gate, postcard } = this.ui;
+    return Boolean(arrival ?? discovery ?? away ?? postcard) || settings || gate;
+  }
+
   private expire(): void {
     const now = performance.now();
-    const { toasts, flashes, rateChange } = this.ui;
+    const { flashes, rateChange } = this.ui;
+    let { toasts } = this.ui;
+    if (this.covered && toasts.some((t) => t.expires < now + 4000)) {
+      toasts = toasts.map((t) => ({ ...t, expires: Math.max(t.expires, now + 5000) }));
+      this.setUi({ toasts });
+    }
     if (toasts.some((t) => t.expires < now) || flashes.some((f) => f.expires < now) || (rateChange && rateChange.expires < now)) {
       this.snapshot = {
         ...this.snapshot,
