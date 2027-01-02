@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { CAR } from '../content/cars';
 import { FIND, RARITY_NAME } from '../content/finds';
+import { REQUEST } from '../content/requests';
 import { ENCOUNTER, ENCOUNTER_TUNING } from '../content/routes';
 import { TUNING } from '../content/tuning';
 import { formatNumber } from '../core/format';
@@ -47,11 +48,11 @@ export function Arrival() {
   const legendary = arrival && FIND[arrival.find.id].rarity === 'legendary';
   useEffect(() => {
     if (!arrival) return undefined;
-    const timer = setTimeout(() => session.setUi({ arrival: null }), legendary ? 25_000 : 14_000);
+    const timer = setTimeout(() => session.setUi({ arrival: null }), legendary || arrival.home ? 25_000 : 14_000);
     return () => clearTimeout(timer);
   }, [arrival, legendary]);
   if (!arrival || ui.drag) return null;
-  const { encounter: met } = arrival;
+  const { encounter: met, request: asked, home } = arrival;
   return (
     <section className={`arrival panel ${legendary ? 'legendary' : ''}`} role="status" data-testid="arrival">
       <button className="close" aria-label="Close" onClick={() => session.setUi({ arrival: null })}><CloseIcon /></button>
@@ -61,11 +62,26 @@ export function Arrival() {
         {met && <small className={met.won ? 'good' : 'bad'}> {met.won ? (met.kind === 'bandits' ? 'with a 50% bonus' : 'kept safe') : `after losing ${percent(met.lost)}`}</small>}
         {arrival.tips > 0 && <small className="good">, and {formatNumber(arrival.tips)} in tips</small>}
       </p>
+      {asked && (
+        <div className="cargo served" data-testid="served">
+          <span>{asked.coins > 0
+            ? <><CoinIcon size={18} /> <b className="num">{formatNumber(asked.coins)}</b> <small className="good">for {REQUEST[asked.id].name}, kept up for {percent(asked.share)} of the trip</small></>
+            : <small>{REQUEST[asked.id].name} went without {REQUEST[asked.id].wish}. Nothing lost.</small>}</span>
+          {home && <button className="plain" onClick={() => { session.putBack(); }}>Put the train back</button>}
+        </div>
+      )}
       <Found result={arrival.find} />
       {arrival.bonus && <Found result={arrival.bonus} gift />}
       {arrival.unlocked.length > 0 && <p className="unlocked">The <b>{arrival.unlocked.map((k) => CAR[k].name).join(' and ')}</b> is now for sale.</p>}
     </section>
   );
+}
+
+/** The way back stays on offer until the next trip, even with the arrival card closed. */
+export function PutBack() {
+  const { ui } = useGame();
+  if (!ui.home || ui.arrival || ui.drag || ui.routes) return null;
+  return <button className="plain put-back" data-testid="put-back" onClick={() => session.putBack()}>Put the train back</button>;
 }
 
 export function EncounterBanner() {

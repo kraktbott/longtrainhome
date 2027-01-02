@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { REQUEST } from '../content/requests';
 import { ENCOUNTER, ENCOUNTER_TUNING, ROUTE, SCENERY, type EncounterKind } from '../content/routes';
 import { TUNING } from '../content/tuning';
 import { forecast, type Forecast } from '../core/encounter';
 import { formatNumber } from '../core/format';
-import { cargoOn, nextUnlock, oddsOn, scout, tripLength, type RouteCard } from '../core/game';
+import { cargoOn, nextUnlock, oddsOn, requestMet, requestPay, scout, tripLength, type RouteCard } from '../core/game';
 import { PlaceArt } from './findArt';
 import { CloseIcon, CoinIcon } from './icons';
 import { session, useGame } from './session';
@@ -23,6 +24,7 @@ function Card({ route, index }: { route: RouteCard; index: number }) {
   const spec = ROUTE[route.kind];
   const place = SCENERY.find((s) => s.id === route.scenery);
   const met = scout(game, route);
+  const wish = route.request ? REQUEST[route.request] : null;
   const odds = oddsOn(game, route.kind);
   const cargo = cargoOn(game, route.kind);
   const won = met?.won && met.kind === 'bandits' ? 1 + ENCOUNTER_TUNING.banditBonus : 1;
@@ -38,6 +40,11 @@ function Card({ route, index }: { route: RouteCard; index: number }) {
       <p className="what">{met
         ? <><b>{ENCOUNTER[met.kind].name}</b> {ENCOUNTER[met.kind].plan} {ENCOUNTER[met.kind].targets}. {REWARD[met.kind]}.</>
         : place?.line}</p>
+      {wish && (
+        <p className="wish" data-testid="wish" title={`${wish.story} You have the cars for it.`}>
+          <b>{wish.name}:</b> {wish.wish}. <strong className="num">Up to +{formatNumber(requestPay(game, wish.id, route.kind))}</strong>{requestMet(game.train, wish.id) && <span className="good"> Your train is ready.</span>}
+        </p>
+      )}
       {met && (
         <div className="balance" title={`Your guards give ${formatNumber(met.defense)} of the ${formatNumber(met.danger)} needed`}>
           <div className="line"><i style={{ width: `${Math.min(1, met.defense / met.danger) * 100}%` }} /></div>

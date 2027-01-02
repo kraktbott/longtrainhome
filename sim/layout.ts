@@ -26,7 +26,8 @@ export function strongLayout(pool: readonly Car[], slots: number, rate: (cars: r
           [swapped[i], swapped[j]] = [cars[j] as Car, cars[i] as Car];
           const slid = [...cars];
           slid.splice(j, 0, ...slid.splice(i, 1));
-          for (const option of [swapped, slid]) {
+          // Swapping is the same both ways round, so it is only tried once.
+          for (const option of j > i ? [swapped, slid] : [slid]) {
             const value = rate(option.slice(0, size));
             if (value > current * (1 + 1e-9)) {
               cars = option;

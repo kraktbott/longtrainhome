@@ -10,7 +10,7 @@ test('a new player buys a Tea Car, earns, and it survives a reload', async ({ pa
   await expect(page.getByTestId('coins')).not.toHaveText('0');
   await page.reload();
   await expect(cars(page)).toHaveCount(1);
-  expect((await readSave(page)).version).toBe(3);
+  expect((await readSave(page)).version).toBe(4);
 });
 
 test('dragging a car shows what every slot is worth, then moves it, and undo puts it back', async ({ page }) => {

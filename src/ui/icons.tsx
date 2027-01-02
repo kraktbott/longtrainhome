@@ -36,6 +36,7 @@ export const BuildIcon = () => <Svg><path d="M2 11V5.500h9L14 8v3zM8 2v3M6.500 3
 export const StorageIcon = () => <Svg><path d="M2 5l6-3 6 3v8H2zM5 13V8h6v5M5 10.500h6" /></Svg>;
 export const BookIcon = () => <Svg><path d="M8 4c-1.500-1-3.500-1.300-6-1v9c2.500-.3 4.500 0 6 1 1.500-1 3.500-1.300 6-1V3c-2.500-.3-4.500 0-6 1zM8 4v9" /></Svg>;
 export const WaveIcon = () => <Svg size={18}><path d="M3 3h10a1.500 1.500 0 0 1 1.500 1.500v5A1.500 1.500 0 0 1 13 11H8l-3.500 3v-3H3a1.500 1.500 0 0 1-1.500-1.500v-5A1.500 1.500 0 0 1 3 3z" /><path d="M5 7h.01M8 7h.01M11 7h.01" /></Svg>;
+export const StarIcon = () => <Svg size={16}><path d="M8.500 2.500l1.900 3.900 4.300.6-3.100 3 .7 4.300-3.800-2-3.800 2 .7-4.300-3.100-3 4.300-.6z" /></Svg>;
 export const CloseIcon = () => <Svg><path d="M4 4l8 8M12 4l-8 8" /></Svg>;
 export const LockIcon = () => <Svg size={14}><rect x="3" y="7" width="10" height="7" rx="1.500" /><path d="M5 7V5a3 3 0 0 1 6 0v2" /></Svg>;
 

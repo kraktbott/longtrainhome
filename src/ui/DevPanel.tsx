@@ -9,10 +9,11 @@ import { session, useGame } from './session';
 
 /** A ready-made train for trying the puzzle, or for screenshots. */
 export function preset(kinds: readonly CarKind[], stops: number, slots: number, coins: number, level: number | Record<string, number>): GameState {
-  let state: GameState = { ...newGame(Date.now()), stops, slots, coins: 1e30, routes: deal(stops, 7).routes };
+  let state: GameState = { ...newGame(Date.now()), stops, slots, coins: 1e30, routes: [] };
   for (const kind of kinds) state = act(state, { type: 'buy', kind }).state;
   const raise = (c: GameState['train'][number]) => ({ ...c, level: typeof level === 'number' ? level : (level[c.kind] ?? 1) });
-  return { ...state, coins, train: state.train.map(raise), storage: state.storage.map(raise) };
+  state = { ...state, coins, train: state.train.map(raise), storage: state.storage.map(raise) };
+  return { ...state, routes: deal(stops, 7, state).routes };
 }
 
 const earning = CARS.filter((c) => c.base > 0).map((c) => c.kind);
@@ -57,10 +58,11 @@ function DevPanel() {
         <button onClick={() => set(arrive(game).state)}>+1 stop</button>
         <button onClick={() => set({ ...game, collection: { ...game.collection, stardust: game.collection.stardust + 100, found: Object.fromEntries(FINDS.map((f) => [f.id, 1])) } })}>All finds</button>
         {(['bandits', 'storm', 'moths'] as EncounterKind[]).map((kind) => (
-          <button key={kind} onClick={() => set({ ...game, trip: { route: { kind: 'scenic', scenery: 'windmills', encounter: kind }, elapsed: 88, encounter: null, greeted: 1 } })}>Meet {kind}</button>
+          <button key={kind} onClick={() => set({ ...game, trip: { route: { kind: 'scenic', scenery: 'windmills', encounter: kind, request: null }, elapsed: 88, encounter: null, greeted: 1, served: 0, home: [] } })}>Meet {kind}</button>
         ))}
-        <button onClick={() => set({ ...game, trip: { route: { kind: 'gentle', scenery: 'orchard', encounter: null }, elapsed: 32, encounter: null, greeted: 0 }, stops: Math.max(4, game.stops) })}>Someone waves</button>
+        <button onClick={() => set({ ...game, trip: { route: { kind: 'gentle', scenery: 'orchard', encounter: null, request: null }, elapsed: 32, encounter: null, greeted: 0, served: 0, home: [] }, stops: Math.max(4, game.stops) })}>Someone waves</button>
         <button onClick={() => set({ ...game, stops: 30, trip: null, goalReached: false, coins: TUNING.regionGoalCoins })}>Reach the gate</button>
+        <button onClick={() => set({ ...game, trip: null, routes: deal(8, 7, game).routes.map((r, i) => ({ ...r, request: i === 0 ? 'parade' : null })) })}>Ask for a parade</button>
         <button onClick={() => { session.scene.clock += 90; }}>Later in the day</button>
         <button onClick={() => set({ ...game, slots: Math.min(TUNING.maxSlots, game.slots + 1) })}>+1 slot</button>
       </div>

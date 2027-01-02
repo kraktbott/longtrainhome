@@ -15,18 +15,24 @@ test('every panel passes an accessibility check', async ({ page }) => {
     if (key !== '1') await page.keyboard.press(key);
     expect(await problems(page), `tab ${key}`).toEqual([]);
   }
-  for (const name of [/^Journey/, /^Stamps/]) {
+  for (const name of [/^Specialties/, /^Journey/, /^Stamps/]) {
     await page.getByRole('button', { name }).click();
     expect(await problems(page), String(name)).toEqual([]);
   }
   await cars(page).nth(2).click();
   expect(await problems(page), 'car panel').toEqual([]);
+  await tool(page, 'Ask for a parade');
   await page.keyboard.press('Escape');
   await page.getByTestId('choose-route').click();
   expect(await problems(page), 'routes').toEqual([]);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings' }).click();
   expect(await problems(page), 'settings').toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('choose-route').click();
+  await page.getByTestId('set-off').first().click();
+  await expect(page.getByTestId('ask')).toBeVisible();
+  expect(await problems(page), 'a request under way').toEqual([]);
 });
 
 test('the whole loop works with only a keyboard', async ({ page }) => {
@@ -92,9 +98,9 @@ test('opening the routes moves the keyboard there', async ({ page }) => {
   await expect(page.getByTestId('routes')).toBeFocused();
 });
 
-for (const width of [700, 800, 1000]) {
-  test(`panels leave the train in view at ${width} by 600`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 600 });
+for (const [width, height] of [[700, 600], [800, 600], [1000, 600], [1100, 720], [1280, 720]] as const) {
+  test(`panels leave the train in view at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await open(page, true);
     await tool(page, 'Five cars');
     for (const name of ['Storage', 'Decorate', 'Finds', 'Notebook', 'Build']) {

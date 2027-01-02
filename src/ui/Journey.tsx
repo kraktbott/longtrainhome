@@ -17,6 +17,8 @@ const SIGN: Record<StampId, ReactNode> = {
   five: number('5'), ten: number('10'), twenty: number('20'),
   everything: <><circle cx="13" cy="14" r="3.500" /><rect x="23" y="11" width="7" height="7" rx="1.500" /><path d="M9 29l4-7 4 7zM23 27c0-4 7-4 7 0s-7 4-7 0z" /></>,
   peace: <path d="M27 24A10 10 0 1 1 17 11a8 8 0 0 0 10 13zM26 10h5l-5 6h5" />,
+  talents: <path d="M25 10a6 6 0 0 0-5 8l-9 9 2.500 2.500 9-9a6 6 0 0 0 8-7l-3.500 3.500-3.500-3.500 3.500-3.500z" />,
+  served: <><path d="M9 27h22M11 27a9 9 0 0 1 18 0M20 18v-3" /><circle cx="20" cy="13.500" r="1.500" /></>,
   secret: <><rect x="12" y="18" width="16" height="12" rx="3" /><path d="M15 18v-3a5 5 0 0 1 10 0v3M20 23v3" /></>,
   secrets: <><rect x="12" y="18" width="16" height="12" rx="3" /><path d="M15 18v-4a5 5 0 0 1 9-3M20 23v3" /></>,
   level25: <path d="M20 29C8 21 11 12 16 12c3 0 4 3 4 4 0-1 1-4 4-4 5 0 8 9-4 17z" />,
@@ -81,6 +83,7 @@ export function Journey() {
     ['Distance', kilometers(game)],
     ['Highest charm', String(stats.bestCharm)],
     ['Finds collected', `${findsOwned(game)} of ${FINDS.length}`],
+    ['Requests served', String(stats.requestsServed)],
     ['Best earnings', `${formatRate(stats.bestRate)}/s`],
   ];
   return (

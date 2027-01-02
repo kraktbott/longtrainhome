@@ -179,6 +179,9 @@ const HINTS: Record<Hint, string> = {
   'first-neighbors': `Food and Nature help each other. ${TOUCH ? 'Hold a car, then move it' : 'Drag a car'} to put them side by side.`,
   'first-find': 'Open Decorate to try on the Window Boxes. Charm makes rare finds likelier.',
   'first-guard': 'Scenic and Wild routes are open. A Guard Car keeps cargo safe there.',
+  'first-specialty': `A car is ready for a specialty. ${TOUCH ? 'Tap' : 'Click'} the star to choose.`,
+  'first-request': 'Some routes have requests. They pay extra if you arrange the train for them.',
+  serving: 'Arrange the train the way they asked, if it’s worth it. It pays for as long as you keep it up.',
   'first-slot': 'The train is full. You can buy another slot in Build.',
 };
 
@@ -191,7 +194,7 @@ function Messages() {
       {!session.covered && ui.toasts.map((t) => (
         <div key={t.key} className="toast" data-testid="toast"><b>{t.text}</b>{t.detail && <span>{t.detail}</span>}</div>
       ))}
-      {hint && !ui.drag && ui.toasts.length === 0 && !ui.discovery && !ui.arrival && !ui.routes && !playing(game) && (hint === 'first-car' || session.hintIsFresh(hint)) && <div className="hint" data-testid="hint">{HINTS[hint]}</div>}
+      {hint && !(hint === 'first-specialty' && ui.selected !== null) && !ui.drag && ui.toasts.length === 0 && !ui.discovery && !ui.arrival && !ui.routes && !playing(game) && (hint === 'first-car' || session.hintIsFresh(hint)) && <div className="hint" data-testid="hint">{HINTS[hint]}</div>}
     </div>
   );
 }

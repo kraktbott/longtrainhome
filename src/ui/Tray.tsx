@@ -1,3 +1,5 @@
+import { REQUEST_TUNING } from '../content/requests';
+import { SPECIALTIES, SPECIALTY_LEVEL } from '../content/specialties';
 import type { ReactNode } from 'react';
 import { CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
 import { STAMPS } from '../content/stamps';
@@ -90,19 +92,34 @@ function Storage() {
   );
 }
 
-const PAGES: { id: NotebookPage; name: string }[] = [{ id: 'notes', name: 'Notes' }, { id: 'journey', name: 'Journey' }, { id: 'stamps', name: 'Stamps' }];
+const PAGES: { id: NotebookPage; name: string }[] = [{ id: 'notes', name: 'Notes' }, { id: 'specialties', name: 'Specialties' }, { id: 'journey', name: 'Journey' }, { id: 'stamps', name: 'Stamps' }];
 
 function Notebook() {
   const { game, ui } = useGame();
   return (
     <div className="book">
       <div className="pages" role="group" aria-label="Notebook pages">
-        {PAGES.map((p) => <button key={p.id} className="plain" aria-pressed={ui.page === p.id} onClick={() => session.setUi({ page: p.id })}>{p.name}{p.id === 'stamps' && ` ${game.stamps.length} of ${STAMPS.length}`}</button>)}
+        {PAGES.map((p) => <button key={p.id} className="plain" aria-pressed={ui.page === p.id} onClick={() => session.setUi({ page: p.id })}>{p.name}{p.id === 'stamps' && ` ${game.stamps.length}/${STAMPS.length}`}</button>)}
       </div>
       {ui.page === 'notes' && <Notes />}
+      {ui.page === 'specialties' && <Trades />}
       {ui.page === 'journey' && <Journey />}
       {ui.page === 'stamps' && <Stamps />}
     </div>
+  );
+}
+
+/** Every specialty, so a train can be planned before its cars are ready. */
+function Trades() {
+  return (
+    <ul className="trades" tabIndex={0} aria-label="Specialties" data-testid="trades">
+      {CARS.filter((c) => SPECIALTIES[c.kind]).map((c) => (
+        <li key={c.kind}>
+          <h3>{c.name} <TypeTag type={c.type} /></h3>
+          {SPECIALTIES[c.kind]?.map((s) => <p key={s.id}><b>{s.name}.</b> {s.text}</p>)}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -135,7 +152,13 @@ function Notes() {
             );
           })}
         </ul>
-        <p>A car can be part of one secret pair at a time.</p>
+        <p>One secret pair per car at a time.</p>
+      </section>
+      <section>
+        <h3>Specialties</h3>
+        <p>At level {SPECIALTY_LEVEL} a car picks one of two. Switch for free at any stop.</p>
+        <h3>Requests</h3>
+        <p>From stop {REQUEST_TUNING.fromStop}, two routes have requests your cars can manage. Weigh the pay against what rearranging costs you.</p>
       </section>
       <section>
         <h3>Variety</h3>

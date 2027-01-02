@@ -20,7 +20,7 @@ await page.waitForSelector('.card img[src]');
 await page.getByRole('button', { name: '120× speed' }).click();
 
 const read = () => page.evaluate(() => {
-  const save = JSON.parse(localStorage.getItem('long-train-home.test-save') ?? 'null') as { game: { stops: number; coins: number; goalReached: boolean; train: unknown[]; stamps: string[]; pairsFound: string[]; collection: { found: Record<string, number> }; stats: { activeSeconds: number; bestRate: number; encountersWon: number; encountersLost: number; trips: Record<string, number> } } } | null;
+  const save = JSON.parse(localStorage.getItem('long-train-home.test-save') ?? 'null') as { game: { stops: number; coins: number; goalReached: boolean; train: { specialty?: string }[]; stamps: string[]; pairsFound: string[]; collection: { found: Record<string, number> }; stats: { activeSeconds: number; bestRate: number; requestsServed: number; encountersWon: number; encountersLost: number; trips: Record<string, number> } } } | null;
   return save?.game ?? null;
 });
 const started = Date.now();
@@ -78,6 +78,9 @@ while (Date.now() - started < 100_000) {
   await page.evaluate((n) => {
     const buttons = document.querySelectorAll<HTMLButtonElement>('.upgrades .buy');
     if (buttons[2] && !buttons[2].disabled) buttons[2].click();
+    // A new specialty: one or the other, by turns. Once chosen, the pair is hidden.
+    document.querySelectorAll<HTMLButtonElement>('.option')[n % 2]?.click();
+    document.querySelector<HTMLButtonElement>('.served .plain')?.click();
     if (n % 5 === 0) document.querySelectorAll<HTMLButtonElement>('.moves .plain')[0]?.click();
   }, turn);
   await page.waitForTimeout(150);
@@ -90,7 +93,7 @@ while (Date.now() - started < 100_000) {
   saving = (game?.stops ?? 0) >= 30;
 }
 const end = await read();
-console.log(end?.goalReached ? 'Reached the end of the region.' : 'Did NOT reach the end.', `Secret pairs: ${end?.pairsFound.join(', ')}. Trips: ${JSON.stringify(end?.stats.trips)}. Encounters won ${end?.stats.encountersWon}, lost ${end?.stats.encountersLost}. Finds: ${Object.keys(end?.collection.found ?? {}).length}. Stamps: ${end?.stamps.length}. Problems: ${problems.length ? problems.join(' | ') : 'none'}`);
+console.log(end?.goalReached ? 'Reached the end of the region.' : 'Did NOT reach the end.', `Secret pairs: ${end?.pairsFound.join(', ')}. Trips: ${JSON.stringify(end?.stats.trips)}. Encounters won ${end?.stats.encountersWon}, lost ${end?.stats.encountersLost}. Finds: ${Object.keys(end?.collection.found ?? {}).length}. Stamps: ${end?.stamps.length}. Specialties: ${end?.train.filter((c) => c.specialty).length}. Requests served: ${end?.stats.requestsServed}. Problems: ${problems.length ? problems.join(' | ') : 'none'}`);
 // The finished game doubles as a sample save for each released version.
 mkdirSync('.shots', { recursive: true });
 writeFileSync('.shots/playthrough-save.json', await page.evaluate(() => localStorage.getItem('long-train-home.test-save') ?? ''));

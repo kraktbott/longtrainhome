@@ -1,5 +1,7 @@
 import { CAR, CARS, type CarKind } from '../src/content/cars';
 import { TUNING } from '../src/content/tuning';
+import { REQUEST, REQUEST_TUNING } from '../src/content/requests';
+import { SPECIALTIES } from '../src/content/specialties';
 import { FIND, FINDS, type PassengerId, type TrinketId } from '../src/content/finds';
 import { PAINTS } from '../src/content/looks';
 import { slotCost } from '../src/core/economy';
@@ -7,7 +9,7 @@ import { forecast } from '../src/core/encounter';
 import { aboard, seatsOn, trinketFits } from '../src/core/finds';
 import {
   act, applyAway, canStartTrip, cargoOn, findCar, repaintCost, reportOf, scout, isFull, isUnlocked, newGame, ownedCount, previewPlacements, previewUpgrade, priceOf,
-  rateOf, tick, type Action, type GameState,
+  canSpecialize, rateOf, requestMet, tick, type Action, type Car, type GameState,
 } from '../src/core/game';
 import { strongLayout } from './layout';
 import { createRng } from './rng';
@@ -36,6 +38,8 @@ export interface Report {
   readonly typesThatMatter: number;
   readonly state: GameState;
   readonly findsOwned: number;
+  /** Requests accepted, and how many were served. */
+  readonly asked: number;
 }
 
 /** How often a simulated player looks up and does something. */
@@ -86,6 +90,7 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
   let sessions = 1;
   let sessionSeconds = 0;
   let arrangedFor = '';
+  let asked = 0;
   const minutes = () => state.stats.activeSeconds / 60;
 
   const run = (action: Action): boolean => {
@@ -107,16 +112,44 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
   };
 
   const arrangeWell = () => {
-    const key = [...state.train, ...state.storage].map((c) => c.id).join() + state.slots + aboard(state).join();
-    if (key === arrangedFor) return;
-    arrangedFor = key;
+    const request = state.trip?.route.request ?? null;
+    const setup = () => [...state.train, ...state.storage].map((c) => c.id + (canSpecialize(c) ? 'x' : '')).sort().join() + state.slots + aboard(state).join() + (request ?? '');
+    if (setup() === arrangedFor) return;
     const all = [...state.train, ...state.storage];
     const guards = all.filter((c) => c.kind === 'guard').slice(0, plan.style === 'hunter' ? 2 : 1);
-    const train = strongLayout(all.filter((c) => c.kind !== 'guard'), state.slots - guards.length, (cars) => rateOf(state, cars), rng, 2);
     // Two guards stand near the ends, one stands in the middle.
-    guards.forEach((g, i) => train.splice(guards.length === 1 ? Math.floor(train.length / 2) : i === 0 ? 2 : train.length - 2, 0, g));
+    const withGuards = (cars: readonly Car[]) => {
+      const train = [...cars];
+      guards.forEach((g, i) => train.splice(guards.length === 1 ? Math.floor(train.length / 2) : i === 0 ? 2 : train.length - 2, 0, g));
+      return train;
+    };
+    // A request adds its seconds of pay to the trip's own.
+    const worth = (cars: readonly Car[]) => {
+      const train = withGuards(cars);
+      return rateOf(state, train) * (request && requestMet(train, request) ? 1 + (REQUEST[request].seconds * REQUEST_TUNING.routePay[state.trip?.route.kind ?? 'gentle']) / 180 : 1);
+    };
+    let pool = all.filter((c) => c.kind !== 'guard');
+    const space = state.slots - guards.length;
+    // The pool starts as the train stands, so a familiar train needs no random restarts.
+    let chosen = strongLayout(pool, space, worth, rng, 1);
+    // Tries both specialties on every car that may choose, then arranges again around the answers.
+    for (let round = 0; round < 2; round += 1) {
+      let changed = false;
+      for (const { id } of chosen) {
+        const car = chosen.find((c) => c.id === id);
+        if (!car || !(canSpecialize(car) || (car.specialty && !state.trip))) continue;
+        const best = (SPECIALTIES[car.kind] ?? []).map((s) => chosen.map((c) => (c.id === id ? { ...c, specialty: s.id } : c)))
+          .reduce((a, b) => (worth(b) > worth(a) ? b : a));
+        if (worth(best) > worth(chosen) || canSpecialize(car)) { chosen = best; changed = true; }
+      }
+      if (!changed) break;
+      pool = [...chosen, ...pool.filter((c) => !chosen.some((k) => k.id === c.id))];
+      chosen = strongLayout(pool, space, worth, rng, 1);
+    }
+    const train = withGuards(chosen);
     const kept = new Set(train.map((c) => c.id));
     state = { ...state, train, storage: [...state.train, ...state.storage].filter((c) => !kept.has(c.id)) };
+    arrangedFor = setup();
   };
 
   /** Buys whatever is cheapest and puts it anywhere. */
@@ -192,6 +225,11 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
     }
   };
 
+  /** Picks a specialty without comparing. */
+  const specializeAnyhow = () => {
+    for (const c of state.train.filter(canSpecialize)) run({ type: 'specialize', id: c.id, specialty: pick(SPECIALTIES[c.kind] ?? [])?.id ?? '' });
+  };
+
   const chooseRoute = (): number => {
     const safe = state.routes.map((r) => { const met = scout(state, r); return met ? forecast(met) : 'safe'; });
     switch (plan.style) {
@@ -214,6 +252,7 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
       useFinds();
       if (!saving) hireGuards();
       run({ type: 'startTrip', route: chooseRoute() });
+      if (state.trip?.route.request) asked += 1;
     }
     if (!saving) {
       switch (plan.style) {
@@ -224,12 +263,15 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
           break;
         case 'casual':
           if (rng() < 0.5) drift();
+          specializeAnyhow();
           break;
         case 'decorator':
           decorate();
+          specializeAnyhow();
           break;
         case 'hunter':
           // Watches the route, and spends in one burst at each stop.
+          if (state.trip) arrangeWell();
           if (state.stops !== hunterStop || state.stops === 0) {
             hunterStop = state.stops;
             optimize();
@@ -265,10 +307,10 @@ export function play(plan: Plan, seed: number, maxMinutes = 400): Report {
   return {
     plan, finished: finished(), minutes: minutes(), sessions, firstBought, longestWait, longestWaitAt,
     layoutValue: report.total / report.totalWithoutNeighbors, state,
-    findsOwned: Object.keys(state.collection.found).length,
+    asked, findsOwned: Object.keys(state.collection.found).length,
     typesThatMatter: [...share.values()].filter((v) => v >= 0.03).length,
   };
 }
 
 export const describeTrain = (state: GameState): string =>
-  state.train.map((c) => `${CAR[c.kind].name} ${c.level}`).join(' · ');
+  state.train.map((c) => `${CAR[c.kind].name} ${c.level}${c.specialty ? ` ${c.specialty}` : ''}`).join(' · ');

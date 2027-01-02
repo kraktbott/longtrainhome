@@ -1,8 +1,9 @@
 import {
   CAR, CARS, PAIR_RULES, SECRET_EFFECT, SECRET_PAIRS,
-  type CarKind, type SecretPair,
+  type CarKind, type CarType, type SecretPair,
 } from '../content/cars';
 import type { TrinketId } from '../content/finds';
+import { SPECIALTIES, specialtyOf, type Specialty } from '../content/specialties';
 import { TUNING } from '../content/tuning';
 
 /** The parts of a car that decide what it earns. */
@@ -10,6 +11,7 @@ export interface Earner {
   readonly kind: CarKind;
   readonly level: number;
   readonly trinket?: TrinketId;
+  readonly specialty?: string;
 }
 
 /** What finds do to earnings. Built by `perksFor`. */
@@ -149,6 +151,10 @@ export interface CarReport {
   /** The part of `neighborBonus` that reaches over from two slots away. */
   readonly farBonus: number;
   readonly trinketBonus: number;
+  /** What the car's own specialty adds. */
+  readonly specialtyBonus: number;
+  /** What other cars' specialties add, and which car each comes from. */
+  readonly gifts: readonly { readonly from: number; readonly amount: number }[];
   /** Coins per second including neighbors and variety. */
   readonly earnings: number;
 }
@@ -160,7 +166,7 @@ export interface TrainReport {
   readonly earningTypes: number;
   readonly variety: number;
   readonly total: number;
-  /** The same train if no car affected its neighbors. */
+  /** The same train if where each car stands didn't matter. */
   readonly totalWithoutNeighbors: number;
 }
 
@@ -172,12 +178,58 @@ function farEffect(cars: readonly Earner[], i: number, other: number): number {
   return Math.max(0, pairLink(car.kind, far.kind, false).effect);
 }
 
+/** What a car's own specialty adds where it stands. */
+function specialtyBonus(cars: readonly Earner[], i: number, s: Specialty, earningTypes: number): number {
+  const typeAt = (n: number) => { const c = cars[n]; return c ? CAR[c.kind].type : undefined; };
+  let bonus = (s.own ?? 0) + (s.kinds ?? 0) * (earningTypes - 1);
+  if (s.first && i === 0) bonus += s.first;
+  if (s.last && i === cars.length - 1) bonus += s.last;
+  if (s.row) {
+    const kinds = new Set([cars[i]?.kind]);
+    for (const step of [-1, 1]) for (let n = i + step; typeAt(n) === typeAt(i); n += step) kinds.add(cars[n]?.kind);
+    bonus += s.row * (kinds.size - 1);
+  }
+  const around = (type: CarType, reach: number) => {
+    let found = 0;
+    for (let n = i - reach; n <= i + reach; n += 1) if (n !== i && typeAt(n) === type) found += 1;
+    return found;
+  };
+  if (s.near) bonus += s.near.each * around(s.near.type, s.near.reach);
+  if (s.without && around(s.without.type, s.without.reach) === 0) bonus += s.without.bonus;
+  if (s.aboard) {
+    const { type, each, most } = s.aboard;
+    let others = typeAt(i) === type ? -1 : 0;
+    for (const c of cars) if (CAR[c.kind].type === type) others += 1;
+    bonus += each * Math.min(most, others);
+  }
+  return bonus;
+}
+
+const NO_GIFTS: CarReport['gifts'] = [];
+const MOST_REACH = Math.max(...Object.values(SPECIALTIES).flat().map((s) => s.gift?.reach ?? 0));
+
+/** What the specialties of cars close by add to car i. */
+function giftsFor(cars: readonly Earner[], specialties: readonly (Specialty | null)[], i: number): CarReport['gifts'] {
+  const { kind } = cars[i] as Earner;
+  let gifts: { from: number; amount: number }[] | null = null;
+  for (let from = Math.max(0, i - MOST_REACH); from <= i + MOST_REACH; from += 1) {
+    const gift = specialties[from]?.gift;
+    if (!gift || from === i || Math.abs(from - i) > gift.reach || cars[from]?.kind === kind) continue;
+    if (gift.type && gift.type !== CAR[kind].type) continue;
+    (gifts ??= []).push({ from, amount: gift.each });
+  }
+  return gifts ?? NO_GIFTS;
+}
+
 function computeTrain(cars: readonly Earner[], perks: Perks): TrainReport {
   const solo = cars.map(soloEarnings);
   const secrets = activeSecrets(cars, solo);
+  const specialties = cars.map((c) => specialtyOf(c.kind, c.specialty));
+  const special = specialties.some((s) => s !== null);
   const links = secrets.map((on, i) => {
     const link = pairLink((cars[i] as Earner).kind, (cars[i + 1] as Earner).kind, on);
-    return perks.drummer && link.kind === 'penalty' ? NO_LINK : link;
+    const calm = perks.drummer || specialties[i]?.calm || specialties[i + 1]?.calm;
+    return calm && link.kind === 'penalty' ? NO_LINK : link;
   });
   const earningTypes = new Set(cars.filter((c) => CAR[c.kind].base > 0).map((c) => c.kind)).size;
   const variety = 1 + TUNING.varietyPerType * Math.max(0, earningTypes - 1);
@@ -188,10 +240,14 @@ function computeTrain(cars: readonly Earner[], perks: Perks): TrainReport {
     const neighborBonus = (links[i - 1]?.effect ?? 0) + (links[i]?.effect ?? 0) + farBonus;
     const trinket = cars[i]?.trinket;
     const trinketBonus = (trinket && perks.trinkets[trinket]) ?? 0;
-    const earnings = own * (1 + neighborBonus + trinketBonus) * variety;
+    const specialty = specialties[i];
+    const fromSpecialty = specialty ? specialtyBonus(cars, i, specialty, earningTypes) : 0;
+    const gifts = special && own > 0 ? giftsFor(cars, specialties, i) : NO_GIFTS;
+    const gifted = gifts.reduce((sum, g) => sum + g.amount, 0);
+    const earnings = own * Math.max(0, 1 + neighborBonus + trinketBonus + fromSpecialty + gifted) * variety;
     total += earnings;
-    plain += own * (1 + trinketBonus) * variety;
-    return { solo: own, neighborBonus, farBonus, trinketBonus, earnings };
+    plain += own * (1 + trinketBonus + (specialty?.own ?? 0)) * variety;
+    return { solo: own, neighborBonus, farBonus, trinketBonus, specialtyBonus: fromSpecialty, gifts, earnings };
   });
   return { cars: reports, links, earningTypes, variety, total, totalWithoutNeighbors: plain };
 }
