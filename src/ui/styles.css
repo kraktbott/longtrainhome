@@ -321,7 +321,7 @@ select, .name input { font: inherit; font-weight: 500; color: var(--ink); backgr
   .find-grid { grid-template-columns: repeat(8, 54px); gap: 6px; }
   .finds { gap: 14px; }
   .find-tile { width: 54px; height: 54px; }
-  .notebook { gap: 20px; }
+  .notebook { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
   .notebook li { white-space: normal; }
 }
 
@@ -445,7 +445,7 @@ body, .tab, .buy, .plain { touch-action: manipulation; -webkit-touch-callout: no
   .decorate section:first-child { grid-template-columns: 1fr 1fr; width: 100%; }
   .decorate section:first-child h3 { grid-column: 1 / -1; }
   .name input { width: 100%; }
-  .notebook, .journey { flex-direction: column; gap: 16px; }
+  .notebook, .journey { display: flex; flex-direction: column; gap: 16px; }
   .journey section { width: 100%; }
   .stamps ul { grid-template-columns: repeat(3, 1fr); }
   .dialog.gate { padding: 18px; }
@@ -540,3 +540,5 @@ body, .tab, .buy, .plain { touch-action: manipulation; -webkit-touch-callout: no
   #root:has(.ask) .arrival { margin-top: 0; }
   .wish { padding: 5px 9px; }
 }
+@media (min-width: 1024px) and (min-height: 501px) { .tray-panel:has(.notebook) { max-height: calc(43vh - 64px); overflow-y: auto; } }
+@media (min-width: 1024px) and (max-width: 1240px) { .notebook { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; } .notebook section { max-width: none; } }

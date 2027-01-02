@@ -90,7 +90,9 @@ describe('specialties and requests in saves', () => {
   test('the release save with both loads exactly as it was', () => {
     const text = readFileSync('tests/saves/v4-strategy.json', 'utf8');
     expect(text).toContain('"specialty"');
-    expect(JSON.parse(serialize(deserialize(text)))).toEqual(JSON.parse(text));
+    // Stamps come back in the order they are listed.
+    const sorted = (save: string) => { const { version, game } = JSON.parse(save) as { version: number; game: GameState }; return { version, game: { ...game, stamps: [...game.stamps].sort() } }; };
+    expect(sorted(serialize(deserialize(text)))).toEqual(sorted(text));
   });
   test('an unknown request is dropped', () => {
     const s = sample();

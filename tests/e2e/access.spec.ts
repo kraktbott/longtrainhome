@@ -98,9 +98,9 @@ test('opening the routes moves the keyboard there', async ({ page }) => {
   await expect(page.getByTestId('routes')).toBeFocused();
 });
 
-for (const width of [700, 800, 1000]) {
-  test(`panels leave the train in view at ${width} by 600`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 600 });
+for (const [width, height] of [[700, 600], [800, 600], [1000, 600], [1100, 720], [1280, 720]] as const) {
+  test(`panels leave the train in view at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await open(page, true);
     await tool(page, 'Five cars');
     for (const name of ['Storage', 'Decorate', 'Finds', 'Notebook', 'Build']) {

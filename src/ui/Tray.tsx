@@ -137,13 +137,17 @@ function Notes() {
             );
           })}
         </ul>
-        <p>A car can be part of one secret pair at a time.</p>
+        <p>One secret pair per car at a time.</p>
+      </section>
+      <section>
+        <h3>Specialties</h3>
+        <p>At level {SPECIALTY_LEVEL} a car picks one of two. Switch for free at any stop.</p>
+        <h3>Requests</h3>
+        <p>From stop {REQUEST_TUNING.fromStop}, one route has a request. It pays by how much of the trip you keep it up.</p>
       </section>
       <section>
         <h3>Variety</h3>
         <p>Every different kind of car after the first adds {formatPercent(TUNING.varietyPerType)} to the whole train. Guard Cars don’t count.</p>
-        <h3>Specialties and requests</h3>
-        <p>At level {SPECIALTY_LEVEL} a car picks one of two specialties. Switch for free at any stop. From stop {REQUEST_TUNING.fromStop}, one route in three has a request, paid by how much of the trip you keep it up.</p>
         <h3>{TOUCH ? 'Touch' : 'Keys'}</h3>
         {TOUCH ? <p>Swipe to look along the train. Hold a car, then move it. Pull a card up from Build to choose its place. Pinch to zoom.</p> : <p className="keys"><kbd>←</kbd><kbd>→</kbd> pick a car · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move it · <kbd>U</kbd> upgrade · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> routes · <kbd>A</kbd> whole train</p>}
       </section>
