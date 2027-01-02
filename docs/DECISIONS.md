@@ -2,6 +2,11 @@
 
 Newest first.
 
+- **2027-01-02. Strategy comes from specialties and requests, not new currencies or car quirks.** Connor left the choice open. Specialties turn level 25 into a decision, and requests give a reason to rearrange a finished train. Quirks wait.
+- **2027-01-02. Specialties switch for free, but only at stops.** Free keeps experimenting safe. Waiting for a stop makes a trip's setup mean something.
+- **2027-01-02. Requests pay by the share of the trip they are kept up, and arrival offers the old layout back.** No last-second shuffles, no penalty, and no chore afterward. Restoring the player's own order isn't arranging it for them.
+- **2027-01-02. Row specialties count other kinds of car, not copies.** Counting copies, the best train was eight Libraries in a row, and layout was worth 1.99×.
+- **2027-01-02. The simulator flags any specialty strong players never pick.** It caught five in the first version. Flat bonuses beat gifts until gifts were raised.
 - **2027-01-02. The view pulls back when an encounter targets cars out of sight, then returns.** Otherwise a phone player can't see the attack.
 - **2027-01-02. Notices wait while a card, dialog, or encounter covers them.** Stamps were passing unseen.
 - **2027-01-02. Keys do nothing behind an open dialog, except Escape.** They were changing the game out of sight.

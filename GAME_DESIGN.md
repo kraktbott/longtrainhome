@@ -57,8 +57,9 @@ A small "Choose a route" button glows softly when a trip is available. It never 
 1. **Pick** one of three route cards. Each shows danger, cargo payout, and rare-find odds.
 2. **Travel.** Build, upgrade, decorate, and rearrange freely the whole time.
 3. **Waves.** Twice a trip, from stop 2 on, a passenger waves from a window. Click for a few words and a tip worth 5 seconds of earnings. They wait for the whole trip, and a tip nobody collects arrives with the cargo.
-4. **Encounter**, if the route has one, about halfway through. It resolves automatically.
-5. **Arrive.** Receive cargo coins and one find. The stop count goes up by 1.
+4. **Requests**, from stop 5 on. One of the three cards carries a request from the town ahead, such as "two Lively cars at the front". It pays 60–120 seconds of earnings, multiplied by the share of the trip it was kept up. Ignoring or failing it costs nothing. It is always something the player's cars can do and aren't already doing. On arrival, one button puts the train back as it was at departure.
+5. **Encounter**, if the route has one, about halfway through. It resolves automatically.
+6. **Arrive.** Receive cargo coins and one find. The stop count goes up by 1.
 
 Changing the train during a trip is always allowed. An encounter uses the train as it stands when the encounter begins.
 
@@ -113,7 +114,7 @@ There is no tutorial screen. Each step appears when it becomes relevant, as one 
 ### Formulas
 
 ```text
-carEarnings   = base × level × 2^floor(level / 25) × (1 + neighborBonus + trinketBonus)
+carEarnings   = base × level × 2^floor(level / 25) × (1 + neighborBonus + trinketBonus + specialtyBonus + gifts)
 varietyBonus  = 1 + 0.08 × (different earning car types on the train − 1)
 trainEarnings = sum(carEarnings) × varietyBonus            (coins per second)
 
@@ -215,6 +216,24 @@ A secret pair gives **+50%** to both cars and replaces the normal rule for that 
 If a Music Car and Observatory touch but the secret pair is already used elsewhere, their effect is 0, not −25%.
 
 Undiscovered pairs appear in the notebook as "???" with a one-line hint. Discovering one plays a short, special moment.
+
+### Specialties
+
+At level 25, every earning car can take one of two specialties. The first choice can be made at any time. Switching is free, but only between trips, so each trip is a small commitment. A star over the car says a choice is waiting; it never expires. The car panel shows what each would add right here, right now.
+
+| Car | One way | The other way |
+| --- | --- | --- |
+| Tea Car | Bedtime Cocoa: gives Quiet cars within 2 slots 20% | Tea Trolley: gives both neighbors 15% |
+| Sleeper | Bunkhouse: +30% per other kind of Quiet car in its row | Soundproof Walls: +20%, and no noise complaints |
+| Greenhouse | Hothouse: +35% | Fresh Crates: gives Food cars within 2 slots 20% |
+| Bakery | Big Ovens: +35% | Farm to Table: +10% per Nature car aboard, up to 5 |
+| Library | Reading Room: +20% per other kind of Quiet car in its row | Town Archive: +4% per other kind of car aboard |
+| Music Car | Headliner: +25% | Dinner Jazz: gives cars within 2 slots 8%, and no noise complaints |
+| Workshop | Assembly Line: +25% | Tune-ups: gives both neighbors 20% |
+| Aquarium | Deep Tank: +25% | Lagoon: +20% per Quiet car within 2 slots |
+| Observatory | Clear Skies: +70% as the last car | Star Party: +15% per Lively car within 2 slots |
+
+Gifts never reach the same kind of car. Every specialty must be chosen at least sometimes by the simulator's strong players. `npm run sim` fails the target otherwise.
 
 ### Making the puzzle readable
 
@@ -407,7 +426,7 @@ In version one, reaching that point shows the region 2 arrival gate and a "the l
 | 2. Lantern Coast | Night sea, glowing towns | Tides: Nature cars alternate between strong and weak trips |
 | 3. Snowglass Pass | Mountains and aurora | Warmth: cars need a heat source within three slots |
 | 4. Cloud Orchard | Floating islands | Double-deckers: cars can also have neighbors above and below |
-| 5. Clockwork City | Brass and gears | Timetables: optional delivery goals with bonus rewards |
+| 5. Clockwork City | Brass and gears | To be decided. Its first idea, optional goals with bonus rewards, is now the requests in region 1 |
 | 6 and beyond | Mixed landscapes | Two earlier rules combined, with new cosmetics |
 
 **Every new region needs:**
@@ -476,6 +495,7 @@ Build one region at a time in the order above. Each region is its own milestone 
 | Stability | No errors in the console during a 30-minute session |
 | Balance | Region 1 takes 5–8 simulated 15-minute sessions |
 | Layout value | A strong layout earns 1.4–1.8× the coins of the same train with no neighbor bonuses |
+| Real choices | Strong simulated players use both specialties of every car |
 | Shared weight | At least 6 car types each earn 3% or more in the strongest train |
 | Variety | Every earning car type appears in the strongest late-region trains |
 

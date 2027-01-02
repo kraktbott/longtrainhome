@@ -2,6 +2,16 @@
 
 Newest first. His words are never edited or deleted.
 
+## 2027-01-02, after the version one message
+
+> I want a little more strategy in the game instead of mindless upgrading. Can you brainstorm and propose a couple ideas to me, I'll decide what moves forward.
+
+Proposed: specialties at level 25, trip requests, and car quirks.
+
+> You decide. Proceed
+
+**Done:** specialties and requests. Car quirks are saved for later, in case layout still feels obvious. The version one questions are still unanswered.
+
 ## 2027-01-01, after the phone version
 
 > Milestone approved. Continue development
