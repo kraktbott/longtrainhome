@@ -2,6 +2,12 @@
 
 Newest first. His words are never edited or deleted.
 
+## 2027-01-01, after the phone version
+
+> Milestone approved. Continue development
+
+**Milestone 2 is approved,** including the phone version. He did not answer the playtest questions, so the open doubts stay in `docs/STATUS.md`.
+
 ## 2027-01-01, after the milestone 2 message
 
 > Can you add basic functionality for this game to run fine on mobile browser too. Nothing crazy no major changes

@@ -57,6 +57,7 @@ export function Arrival() {
       <h2>{game.trainName ? `${game.trainName} reaches stop ${arrival.stop}` : `Stop ${arrival.stop}`}</h2>
       <p className="cargo"><CoinIcon size={18} /> <b className="num">{formatNumber(arrival.cargo)}</b> from cargo
         {met && <small className={met.won ? 'good' : 'bad'}> {met.won ? (met.kind === 'bandits' ? 'with a 50% tip' : 'kept safe') : `after losing ${percent(met.lost)}`}</small>}
+        {arrival.tips > 0 && <small className="good">, and {formatNumber(arrival.tips)} in tips</small>}
       </p>
       <Found result={arrival.find} />
       {arrival.bonus && <Found result={arrival.bonus} gift />}

@@ -1,13 +1,26 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CAR, SECRET_EFFECT, SECRET_PAIRS } from '../content/cars';
+import { TUNING } from '../content/tuning';
 import { nextHint, suggest, type Hint, type Suggestion } from '../core/advice';
 import { awayCap } from '../core/game';
 import { formatDuration, formatNumber, formatPercent } from '../core/format';
 import { playing } from './Arrival';
 import { CloseIcon, CoinIcon } from './icons';
-import { session, TOUCH, useGame } from './session';
+import { GateArt } from './Journey';
+import { postcardFacts, trainTitle } from './postcard';
+import { session, TOUCH, useGame, type Graphics } from './session';
 
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** Tab goes around inside an open dialog instead of wandering off behind it. */
+function keepInside(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'Tab') return;
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input, select, textarea')];
+  const [first, last] = [stops[0], stops.at(-1)];
+  const at = document.activeElement;
+  if (event.shiftKey && (at === first || at === event.currentTarget)) { event.preventDefault(); last?.focus(); }
+  if (!event.shiftKey && at === last) { event.preventDefault(); first?.focus(); }
+}
+
+function Dialog({ title, onClose, children, kind = '' }: { title: string; onClose: () => void; children: ReactNode; kind?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement;
@@ -15,7 +28,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     return () => { if (before instanceof HTMLElement) before.focus(); };
   }, []);
   return (
-    <div className="dialog panel" role="dialog" aria-label={title} tabIndex={-1} ref={ref}>
+    <div className={`dialog panel ${kind}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onKeyDown={keepInside}>
       <button className="close" aria-label="Close" onClick={onClose}><CloseIcon /></button>
       <h2>{title}</h2>
       {children}
@@ -125,6 +138,13 @@ function Settings() {
         <input type="checkbox" checked={session.reducedMotion} onChange={(e) => session.setReducedMotion(e.target.checked)} />
         Reduced motion
       </label>
+      <label className="volume">Graphics
+        <select value={session.graphics} onChange={(e) => session.setGraphics(e.target.value as Graphics)}>
+          <option value="auto">Automatic{session.graphics === 'auto' && session.struggling ? ' (light)' : ''}</option>
+          <option value="full">Full</option>
+          <option value="light">Light, for slower devices</option>
+        </select>
+      </label>
       <h3>Your save</h3>
       <p className="note">The game saves by itself in this browser. Export a copy to keep it safe or move it to another device.</p>
       <div className="row">
@@ -189,13 +209,70 @@ function Elsewhere() {
   );
 }
 
+function Gate() {
+  const { game, ui } = useGame();
+  if (!ui.gate) return null;
+  const close = () => session.setUi({ gate: false });
+  return (
+    <Dialog title="The Lantern Coast" kind="gate" onClose={close}>
+      <GateArt />
+      <p>{game.trainName || 'Your train'} has crossed the whole Meadow Line, {game.train.length} cars long. Beyond this gate there’s a night sea, and towns lit by lanterns.</p>
+      <p><b>The line continues soon.</b> The toll is {formatNumber(TUNING.regionGoalCoins)} coins. Nothing is taken until the coast opens, and the meadow is yours to roam.</p>
+      <div className="row">
+        <button className="buy" onClick={() => session.makePostcard()}>Make a postcard</button>
+        <button className="plain" onClick={close}>Back to the train</button>
+      </div>
+    </Dialog>
+  );
+}
+
+function PostcardView({ card }: { card: HTMLCanvasElement }) {
+  const { game } = useGame();
+  const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    let url = '';
+    card.toBlob((blob) => {
+      if (!blob) { setMessage('This browser could not make the picture.'); return; }
+      url = URL.createObjectURL(blob);
+      setImage({ blob, url });
+    }, 'image/png');
+    return () => URL.revokeObjectURL(url);
+  }, [card]);
+  const fileName = `${trainTitle(game).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'train'}.png`;
+  const file = image && new File([image.blob], fileName, { type: 'image/png' });
+  // Phones share pictures; computers copy them.
+  const canShare = TOUCH && file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+  const canCopy = typeof ClipboardItem !== 'undefined' && 'clipboard' in navigator;
+  const copy = () => {
+    if (!image) return;
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': image.blob })])
+      .then(() => setMessage('Copied. Paste it anywhere.'), () => setMessage('This browser won’t copy pictures. Download it instead.'));
+  };
+  return (
+    <Dialog title="Your postcard" kind="postcard" onClose={() => session.setUi({ postcard: null })}>
+      {!image && <div className="developing" style={{ aspectRatio: `${card.width} / ${card.height}` }}>{message ? '' : 'Developing your postcard…'}</div>}
+      {image && <img src={image.url} alt={`${trainTitle(game)}. ${postcardFacts(game)}`} />}
+      <div className="row">
+        {canShare && <button className="buy" onClick={() => { navigator.share({ files: [file] }).catch(() => undefined); }}>Share</button>}
+        {image && <a className={canShare ? 'plain' : 'buy'} href={image.url} download={fileName} onClick={() => setMessage('Saved to your downloads.')}>Download</a>}
+        {canCopy && <button className="plain" onClick={copy}>Copy picture</button>}
+      </div>
+      <p role="status" className="note">{message || (game.trainName ? '' : 'Name your train in Decorate to put its name on the card.')}</p>
+    </Dialog>
+  );
+}
+
 export function Dialogs() {
+  const { ui } = useGame();
   return (
     <>
       <Messages />
       <Discovery />
       <Welcome />
       <Settings />
+      <Gate />
+      {ui.postcard && <PostcardView card={ui.postcard} />}
       <Elsewhere />
     </>
   );

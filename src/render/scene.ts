@@ -65,6 +65,8 @@ export class Scene {
   reducedMotion = false;
   /** True while the car panel covers the right side. */
   panelOpen = false;
+  /** Leaves out the reflection and the finest detail, for computers that struggle. */
+  private plain = false;
   private readonly app = new Application();
   private readonly scenery: Scenery;
   /** Never moves, so the train inside it can be drawn a second time for the reflection. */
@@ -129,6 +131,14 @@ export class Scene {
     this.app.renderer.on('resize', () => this.layout());
     this.layout();
     this.app.ticker.add((ticker) => this.frame(Math.min(ticker.elapsedMS / 1000, 0.1), ticker.elapsedMS / 1000));
+  }
+
+  setPlain(on: boolean): void {
+    if (this.lowQuality || on === this.plain) return;
+    this.plain = on;
+    const { width, height } = this.app.screen;
+    this.app.renderer.resize(width, height, on ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.layout();
   }
 
   onFrame(callback: (dt: number) => void): void {
@@ -389,16 +399,49 @@ export class Scene {
   // ---------- Every frame ----------
 
   private layout(): void {
-    this.width = this.app.screen.width;
-    this.height = this.app.screen.height;
-    this.railY = Math.round(this.height * 0.57);
-    this.scenery.resize(this.width, this.height, this.railY);
-    this.paper.visible = !this.lowQuality;
-    this.paper.setSize(this.width, this.height + Scenery.SPARE);
-    this.setUpReflection();
+    this.measure(this.app.screen.width, this.app.screen.height, 0.57);
     this.clampCamera();
     this.camera.x = this.camera.goalX;
     this.camera.zoom = this.camera.goalZoom;
+  }
+
+  private measure(width: number, height: number, rail: number): void {
+    this.width = width;
+    this.height = height;
+    this.railY = Math.round(height * rail);
+    this.scenery.resize(width, height, this.railY);
+    this.paper.visible = !this.lowQuality && !this.plain;
+    this.paper.setSize(width, height + Scenery.SPARE);
+    this.setUpReflection();
+  }
+
+  /** Paints the whole train and its landscape as one wide picture, in the light it has now. */
+  postcard(): HTMLCanvasElement {
+    const back = slotX(Math.max(this.view.cars.length, 1) - 1) - PITCH / 2;
+    const length = ENGINE_FRONT - back;
+    const zoom = Math.min(1.6, 2760 / length);
+    const width = Math.round(Math.max(1600, length * zoom + 240));
+    const height = Math.round(500 + 250 * zoom);
+    const hidden = [this.slotLayer, this.linkLayer, this.visitLayer, this.heldLayer].filter((l) => l.visible);
+    for (const layer of hidden) layer.visible = false;
+    for (const node of this.nodes.values()) node.view.root.visible = !node.leaving;
+    // A postcard is one picture, so it always gets full detail.
+    const { plain } = this;
+    this.plain = false;
+    this.measure(width, height, 0.66);
+    this.app.stage.y = 0;
+    this.world.scale.set(zoom);
+    this.world.position.set(width / 2 - ((ENGINE_FRONT + back) / 2) * zoom, this.railY);
+    this.scenery.update(this.distance, this.time, true, this.light, 0);
+    this.reflect();
+    const texture = RenderTexture.create({ width, height, antialias: true });
+    this.app.renderer.render({ container: this.app.stage, target: texture, clear: true });
+    const canvas = this.app.renderer.extract.canvas({ target: texture }) as HTMLCanvasElement;
+    texture.destroy(true);
+    this.plain = plain;
+    for (const layer of hidden) layer.visible = true;
+    this.layout();
+    return canvas;
   }
 
   private setUpReflection(): void {
@@ -406,7 +449,7 @@ export class Scene {
     this.reflection?.texture.destroy(true);
     this.reflection?.fade.destroy({ children: true });
     this.reflection = null;
-    if (this.lowQuality) return;
+    if (this.lowQuality || this.plain) return;
     // A third of full size, stretched back up, is soft the way water is.
     const texture = RenderTexture.create({ width: Math.ceil(this.width / 3), height: Math.ceil(this.railY * 0.2), antialias: true });
     const view = this.scenery.mirror.addChild(new Sprite(texture));
@@ -513,7 +556,11 @@ export class Scene {
       node.view.root.rotation = held ? Math.max(-0.12, Math.min(0.12, slide * 0.004)) * sway : 0;
       node.view.body.y = Math.sin(this.time * 5.2 + node.phase) * 0.8 * sway;
       node.view.body.rotation = Math.sin(this.time * 1.9 + node.phase) * 0.006 * sway;
-      node.view.animate(this.time * sway, held ? 0 : this.roll, this.light);
+      // Cars out of sight are neither moved nor drawn, so a very long train costs no more than a screenful.
+      const x = this.screenX(node.x);
+      const room = PITCH * this.camera.zoom;
+      node.view.root.visible = held || (x > -room && x < this.width + room);
+      if (node.view.root.visible) node.view.animate(this.time * sway, held ? 0 : this.roll, this.light);
       if (node.leaving && node.alpha < 0.02) {
         node.view.root.destroy({ children: true });
         this.nodes.delete(id);

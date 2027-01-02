@@ -10,7 +10,7 @@ test('a new player buys a Tea Car, earns, and it survives a reload', async ({ pa
   await expect(page.getByTestId('coins')).not.toHaveText('0');
   await page.reload();
   await expect(cars(page)).toHaveCount(1);
-  expect((await readSave(page)).version).toBe(2);
+  expect((await readSave(page)).version).toBe(3);
 });
 
 test('dragging a car shows what every slot is worth, then moves it, and undo puts it back', async ({ page }) => {
@@ -48,10 +48,24 @@ test('letting go outside the window, or resizing, cancels a drag', async ({ page
   await tool(page, 'Five cars');
   const before = await order(page);
   await drag(page, cars(page).nth(1), { x: -40, y: 200 });
+  // Firefox only tells the page once the mouse comes back with no button held.
+  await page.mouse.move(300, 200);
   await expect(page.getByTestId('drop-label')).toHaveCount(0);
   expect(await order(page)).toEqual(before);
   await drag(page, cars(page).nth(1), await center(cars(page).nth(3)), false);
   await page.setViewportSize({ width: 1100, height: 700 });
+  await expect(page.getByTestId('drop-label')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await order(page)).toEqual(before);
+});
+
+test('a release the page never hears about still ends the drag', async ({ page }) => {
+  await open(page, true);
+  await tool(page, 'Five cars');
+  const before = await order(page);
+  await drag(page, cars(page).nth(1), await center(cars(page).nth(3)), false);
+  await expect(page.getByTestId('drop-label').first()).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', { isPrimary: true, pointerType: 'mouse', buttons: 0, clientX: 300, clientY: 200 })));
   await expect(page.getByTestId('drop-label')).toHaveCount(0);
   await page.mouse.up();
   expect(await order(page)).toEqual(before);
@@ -134,7 +148,7 @@ test('upgrades and slots', async ({ page }) => {
   await cars(page).nth(1).click();
   const panel = page.getByTestId('car-panel');
   await expect(panel).toContainText('Level 12');
-  await panel.getByRole('button', { name: /^Upgrade \+1,/ }).click();
+  await panel.getByRole('button', { name: /^Upgrade \+1\D/ }).click();
   await expect(panel).toContainText('Level 13');
   await panel.getByRole('button', { name: /^Upgrade \+10/ }).click();
   await expect(panel).toContainText('Level 23');

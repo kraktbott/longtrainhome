@@ -59,11 +59,10 @@ export function CarPanel() {
           return (
             <button
               key={count} className="buy" disabled={!quote.affordable}
-              aria-label={`Upgrade ${name}, costs ${formatCost(quote.cost)}, ${formatDelta(quote.delta)}`}
               onClick={() => session.dispatch({ type: 'upgrade', id: car.id, count })}
             >
-              <b>{name}</b>
-              <span className="num"><CoinIcon size={13} />{quote.levels > 0 ? formatCost(quote.cost) : '—'}</span>
+              <b><span className="visually-hidden">Upgrade </span>{name}</b>
+              <span className="num"><span className="visually-hidden">, costs </span><CoinIcon size={13} />{quote.levels > 0 ? formatCost(quote.cost) : '—'}</span>
               <small className="num">{quote.levels > 0 && car.kind === 'guard' ? `+${formatNumber(guardPower(car.level + quote.levels) - guardPower(car.level))}` : quote.levels > 0 && !stored ? formatDelta(quote.delta) : ' '}</small>
             </button>
           );

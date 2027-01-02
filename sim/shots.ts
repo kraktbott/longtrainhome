@@ -59,6 +59,12 @@ const states: Record<string, (page: Page) => Promise<unknown>> = {
   night: async (p) => { await dressed(p); await p.keyboard.press('Escape'); await night(p); },
   sunset: async (p) => { await press('Five cars')(p); await later(p, 3.3); },
   storage: async (p) => { await press('Five cars')(p); await p.waitForTimeout(500); await car(p, 'tea').click(); await press('Store')(p); await p.keyboard.press('2'); },
+  waving: async (p) => { await press('Ten for a trip')(p); await p.keyboard.press('Escape'); await press('Someone waves')(p); },
+  journey: async (p) => { await dressed(p); await p.keyboard.press('5'); await press('Journey')(p); },
+  stamps: async (p) => { await dressed(p); await p.keyboard.press('5'); await p.getByRole('button', { name: /^Stamps/ }).click(); },
+  gate: async (p) => { await press('Twenty slots')(p); await press('Reach the gate')(p); await p.waitForTimeout(600); },
+  'postcard-ten': async (p) => { await dressed(p); await p.keyboard.press('5'); await press('Journey')(p); await press('Make a postcard')(p); },
+  'postcard-few': async (p) => { await press('Five cars')(p); await night(p); await p.keyboard.press('5'); await press('Journey')(p); await press('Make a postcard')(p); },
   welcome: async (p) => { await press('Five cars')(p); await press('Away 8 hours')(p); },
   settings: (p) => p.getByRole('button', { name: 'Settings' }).click(),
   discovery: async (p) => { await press('Five cars')(p); await p.waitForTimeout(500); await car(p, 'tea').click(); await p.keyboard.press('Shift+ArrowLeft'); },
@@ -69,7 +75,7 @@ async function shoot(browser: Browser, url: string, name: string, width: number,
   page.on('console', (m) => m.type() === 'error' && console.log(`${name}: ${m.text()}`));
   page.on('pageerror', (e) => console.log(`${name}: ${e.message}`));
   page.setDefaultTimeout(12_000);
-  await page.goto(`${url}?dev=1`);
+  await page.goto(`${url}?dev=1&quality=full`);
   await page.waitForSelector('.card img[src]');
   await states[name]?.(page);
   await page.addStyleTag({ content: '.dev, .dev-open { visibility: hidden; }' });

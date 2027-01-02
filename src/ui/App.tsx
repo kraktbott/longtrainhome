@@ -29,6 +29,8 @@ function onKey(event: KeyboardEvent): void {
     case 'Escape':
       if (ui.drag) session.cancelDrag();
       else if (ui.away) session.setUi({ away: null });
+      else if (ui.postcard) session.setUi({ postcard: null });
+      else if (ui.gate) session.setUi({ gate: false });
       else if (ui.settings) session.setUi({ settings: false });
       else if (ui.routes) session.setUi({ routes: false, scouting: null });
       else if (ui.discovery) session.setUi({ discovery: null });

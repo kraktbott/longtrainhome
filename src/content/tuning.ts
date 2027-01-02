@@ -30,5 +30,8 @@ export const TUNING = {
   regionGoalStops: 30,
   regionGoalCoins: 100_000_000,
 
+  /** Only for the distance shown in records. */
+  metersPerSecond: 22,
+
   undoLimit: 20,
 } as const;

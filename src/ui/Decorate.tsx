@@ -90,6 +90,7 @@ export function Decorate() {
         <button className="plain" disabled={!car.look || !onTrain || copy > game.coins || game.train.length < 2} onClick={() => session.dispatch({ type: 'copyLook', id: car.id })}>
           Copy look to all{copy > 0 && <span className="num"> <CoinIcon size={12} /> {formatCost(copy)}</span>}
         </button>
+        <button className="plain" disabled={game.train.length === 0} onClick={() => session.makePostcard()}>Make a postcard</button>
         {found.moonlight && (
           <button className="plain" aria-pressed={game.collection.moonlight} onClick={() => session.dispatch({ type: 'skin', on: !game.collection.moonlight })}>
             {FIND.moonlight.name}: {game.collection.moonlight ? 'on' : 'off'}

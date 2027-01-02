@@ -169,7 +169,7 @@ describe('trips', () => {
   });
   test('reaching the goal is announced once', () => {
     const first = tick(build(['tea']), 1, 0);
-    expect(first.events).toEqual([{ type: 'goal' }]);
+    expect(first.events).toEqual([{ type: 'goal' }, { type: 'stamped', stamps: ['gate'] }]);
     expect(tick(first.state, 1, 0).events).toEqual([]);
   });
 });

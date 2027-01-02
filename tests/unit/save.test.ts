@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { act, newGame, type GameState } from '../../src/core/game';
-import { deserialize, load, REAL_KEY, save, SaveError, serialize } from '../../src/save/save';
+import { backUp, deserialize, load, REAL_KEY, save, SaveError, serialize } from '../../src/save/save';
 
 const sample = (): GameState => {
   let s: GameState = { ...newGame(5000), coins: 1e6, stops: 8 };
@@ -38,7 +38,7 @@ describe('milestone 2 saves', () => {
     storage: [],
     collection: { found: { teapot: 4, aurora: 1, lanterns: 1, copper: 1, fox: 1, chef: 1 }, passengers: ['fox', 'chef'], moonlight: false, stardust: 12, drought: 8 },
     trip: {
-      route: { kind: 'wild', scenery: 'birches', encounter: 'bandits' }, elapsed: 120,
+      route: { kind: 'wild', scenery: 'birches', encounter: 'bandits' }, elapsed: 120, greeted: 1,
       encounter: { kind: 'bandits', danger: 50, defense: 25, won: false, lost: 0.25, targets: [1] },
     },
   });
@@ -59,7 +59,8 @@ describe('milestone 2 saves', () => {
   test('the milestone 2 release save loads whole', () => {
     const text = readFileSync('tests/saves/v2-milestone2.json', 'utf8');
     const s = deserialize(text);
-    expect(JSON.parse(serialize(s))).toEqual(JSON.parse(text));
+    const old = JSON.parse(text) as { game: object };
+    expect(JSON.parse(serialize(s))).toEqual({ version: 3, game: { ...old.game, stamps: [] } });
     expect(s.train).toHaveLength(9);
     expect(s.trainName).toBe('The Long Way');
   });
@@ -78,6 +79,23 @@ describe('damaged saves', () => {
     store.setItem(REAL_KEY, 'oops');
     expect(load(store, REAL_KEY).status).toBe('damaged');
     expect(store.getItem(`${REAL_KEY}.damaged`)).toBe('oops');
+  });
+  test('fall back to the backup from the last stop', () => {
+    const store = memory();
+    backUp(store, REAL_KEY, sample());
+    store.setItem(REAL_KEY, '{"version":3,"game":{"coins":');
+    expect(load(store, REAL_KEY)).toMatchObject({ status: 'restored', state: { stops: 8 } });
+  });
+  test('the original is kept before an update changes a save', () => {
+    const store = memory();
+    const text = readFileSync('tests/saves/v2-milestone2.json', 'utf8');
+    store.setItem(REAL_KEY, text);
+    expect(load(store, REAL_KEY).status).toBe('loaded');
+    expect(store.getItem(`${REAL_KEY}.before-v3`)).toBe(text);
+  });
+  test('a full browser can still load', () => {
+    const store = { getItem: () => readFileSync('tests/saves/v2-milestone2.json', 'utf8'), setItem: () => { throw new Error('full'); } } as unknown as Storage;
+    expect(load(store, REAL_KEY).status).toBe('loaded');
   });
   test('cars beyond the slot count move to storage instead of vanishing', () => {
     const extra = [49, 50].map((id) => ({ id, kind: 'tea' as const, level: 7 }));
