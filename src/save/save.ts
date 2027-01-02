@@ -2,13 +2,15 @@ import { CAR, SECRET_PAIRS, type CarKind } from '../content/cars';
 import { FIND, FIND_TUNING, FINDS, type FindId, type PassengerId, type RoofId, type TrimId, type TrinketId } from '../content/finds';
 import { ACCENTS, NAME_LIMIT, PAINT, type AccentId, type PaintId } from '../content/looks';
 import { ENCOUNTER, ROUTE, SCENERY, type EncounterKind, type RouteKind, type SceneryId } from '../content/routes';
+import { REQUEST, type RequestId } from '../content/requests';
+import { SPECIALTY_LEVEL, specialtyOf } from '../content/specialties';
 import { STAMPS } from '../content/stamps';
 import { TUNING } from '../content/tuning';
 import type { EncounterReport } from '../core/encounter';
 import { EMPTY_COLLECTION, trinketFits, type Collection, type Look } from '../core/finds';
 import { deal, newGame, type Car, type GameState, type RouteCard, type Trip } from '../core/game';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 // A save is { version, game }, where game is GameState without its undo history.
 // Add a migration below before changing that shape.
@@ -29,6 +31,19 @@ const migrations: Record<number, Migration> = {
   2: (old) => {
     const game = isObject(old.game) ? old.game : {};
     return { version: 3, game: { ...game, stamps: [], trip: isObject(game.trip) ? { ...game.trip, greeted: 0 } : null } };
+  },
+  /** Specialties and requests. Cars are old enough to choose right away, and requests come with the next routes. */
+  3: (old) => {
+    const game = isObject(old.game) ? old.game : {};
+    const stats = isObject(game.stats) ? game.stats : {};
+    const asks = (r: unknown) => (isObject(r) ? { ...r, request: null } : r);
+    return {
+      version: 4,
+      game: {
+        ...game, stats: { ...stats, requestsServed: 0 }, routes: Array.isArray(game.routes) ? game.routes.map(asks) : [],
+        trip: isObject(game.trip) ? { ...game.trip, route: asks(game.trip.route), served: 0, home: [] } : null,
+      },
+    };
   },
 };
 
@@ -63,6 +78,7 @@ function cars(v: unknown, name: string): Car[] {
       ...car,
       ...(typeof c.name === 'string' && c.name ? { name: c.name.slice(0, NAME_LIMIT) } : {}),
       ...(has(FIND, c.trinket) && trinketFits(c.trinket as TrinketId, car) ? { trinket: c.trinket as TrinketId } : {}),
+      ...(typeof c.specialty === 'string' && car.level >= SPECIALTY_LEVEL && specialtyOf(car.kind, c.specialty) ? { specialty: c.specialty } : {}),
       ...(Object.keys(worn).length ? { look: worn } : {}),
       ...(c.painted === true ? { painted: true as const } : {}),
     };
@@ -84,7 +100,7 @@ function look(v: unknown): Look {
 
 function route(v: unknown): RouteCard | null {
   if (!isObject(v) || !has(ROUTE, v.kind) || !SCENERY.some((s) => s.id === v.scenery)) return null;
-  return { kind: v.kind as RouteKind, scenery: v.scenery as SceneryId, encounter: has(ENCOUNTER, v.encounter) ? (v.encounter as EncounterKind) : null };
+  return { kind: v.kind as RouteKind, scenery: v.scenery as SceneryId, encounter: has(ENCOUNTER, v.encounter) ? (v.encounter as EncounterKind) : null, request: has(REQUEST, v.request) ? (v.request as RequestId) : null };
 }
 
 function trip(v: unknown): Trip | null {
@@ -96,7 +112,10 @@ function trip(v: unknown): Trip | null {
     kind: e.kind as EncounterKind, danger: number(e.danger, 'danger'), defense: number(e.defense, 'defense'), won: e.won === true,
     lost: Math.min(number(e.lost, 'loss'), 1), targets: Array.isArray(e.targets) ? e.targets.map((t) => whole(t, 'target', 1)) : [],
   } : null;
-  return { route: way, elapsed: number(v.elapsed, 'trip'), encounter: met, greeted: whole(v.greeted ?? 0, 'greeted') };
+  return {
+    route: way, elapsed: number(v.elapsed, 'trip'), encounter: met, greeted: whole(v.greeted ?? 0, 'greeted'),
+    served: number(v.served ?? 0, 'served'), home: Array.isArray(v.home) ? v.home.map((id) => whole(id, 'home', 1)) : [],
+  };
 }
 
 function collection(v: unknown): Collection {
@@ -155,7 +174,7 @@ export function deserialize(text: string): GameState {
     nextId: Math.max(whole(game.nextId, 'next id', 1), ...ids.map((id) => id + 1)),
     stops,
     trip: trip(game.trip),
-    ...(routes.length === 3 ? { routes, seed } : deal(stops, seed)),
+    ...(routes.length === 3 ? { routes, seed } : deal(stops, seed, { train, storage, slots })),
     rerolled: game.rerolled === true,
     collection: collection(game.collection),
     trainName: typeof game.trainName === 'string' ? game.trainName.slice(0, NAME_LIMIT) : '',
@@ -172,6 +191,7 @@ export function deserialize(text: string): GameState {
       encountersWon: number(stats.encountersWon ?? 0, 'stats'),
       encountersLost: number(stats.encountersLost ?? 0, 'stats'),
       bestCharm: number(stats.bestCharm ?? 0, 'stats'),
+      requestsServed: number(stats.requestsServed ?? 0, 'stats'),
     },
   };
 }

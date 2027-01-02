@@ -1,5 +1,7 @@
 import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { CARS } from '../src/content/cars';
+import { SPECIALTIES } from '../src/content/specialties';
 import { formatNumber } from '../src/core/format';
 import { describeTrain, play, type Plan, type Report } from './bots';
 
@@ -13,21 +15,31 @@ const plans: Plan[] = [
   { style: 'casual', sessionMinutes: 999, gapHours: 0 },
 ];
 const SEEDS = [1, 2, 3];
+const QUICK = ['casual', 'decorator'];
 const label = (p: Plan) => (p.gapHours === 0 ? `${p.style}*` : p.style);
 
-/** Each plan runs in its own process, so the whole report takes only as long as the slowest one. */
-function inParallel(): Promise<Report[][]> {
-  return Promise.all(plans.map((_, i) => new Promise<Report[]>((resolve, reject) => {
-    const child = fork(import.meta.filename, [String(i)], { execArgv: process.execArgv });
-    child.once('message', (m) => resolve(m as Report[]));
-    child.once('error', reject);
-    child.once('exit', (code) => code && reject(new Error(`Simulation ${i} failed`)));
-  })));
+/** Every plan and seed is its own job, shared out over the processor cores. Slow plans go first. */
+async function inParallel(): Promise<Report[][]> {
+  const results: Report[][] = plans.map(() => []);
+  const jobs = plans.flatMap((_, plan) => SEEDS.map((seed, n) => ({ plan, seed, n })))
+    .sort((x, y) => Number(QUICK.includes(plans[x.plan]?.style ?? 'casual')) - Number(QUICK.includes(plans[y.plan]?.style ?? 'casual')));
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { plan, seed, n } = job;
+      (results[plan] as Report[])[n] = await new Promise<Report>((resolve, reject) => {
+        const child = fork(import.meta.filename, [String(plan), String(seed)], { execArgv: process.execArgv });
+        child.once('message', (m) => resolve(m as Report));
+        child.once('error', reject);
+        child.once('exit', (code) => code && reject(new Error(`Simulation ${plan} failed`)));
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: availableParallelism() }, worker));
+  return results;
 }
-
 const only = process.argv[2] === undefined ? undefined : plans[Number(process.argv[2])];
 if (only) {
-  process.send?.(SEEDS.map((s) => play(only, s)));
+  process.send?.(play(only, Number(process.argv[3])));
 } else {
   report(await inParallel());
 }
@@ -39,7 +51,7 @@ const problems: string[] = [];
 const pad = (v: string | number, n: number) => String(v).padStart(n);
 
 console.log('Region 1 with the full rules. Medians of 3 seeds.\n* = one sitting with no time away\n');
-console.log('style       session  sessions  minutes  layout value  longest wait      train  types that matter  coins/s at end    won/met  finds  charm');
+console.log('style       session  sessions  minutes  layout value  longest wait      train  types that matter  coins/s at end    won/met  served  finds  charm');
 const all: Record<string, Report[]> = {};
 plans.forEach((plan, i) => {
   const runs = results[i] ?? [];
@@ -51,7 +63,7 @@ plans.forEach((plan, i) => {
     pad(`${mid((r) => r.layoutValue).toFixed(2)}x`, 13), pad(`${slowest.longestWait}s at ${slowest.longestWaitAt.toFixed(0)}m`, 13),
     pad(mid((r) => r.state.train.length), 10), pad(mid((r) => r.typesThatMatter), 19), pad(formatNumber(mid((r) => r.state.stats.bestRate)), 15),
     pad(`${mid((r) => r.state.stats.encountersWon)}/${mid((r) => r.state.stats.encountersWon + r.state.stats.encountersLost)}`, 10),
-    pad(mid((r) => r.findsOwned), 6), pad(mid((r) => r.state.stats.bestCharm), 6),
+    pad(`${mid((r) => r.state.stats.requestsServed)}/${mid((r) => r.asked)}`, 7), pad(mid((r) => r.findsOwned), 6), pad(mid((r) => r.state.stats.bestCharm), 6),
   );
   if (runs.some((r) => !r.finished)) problems.push(`${label(plan)} did not finish region 1`);
   const sessions = mid((r) => r.sessions);
@@ -72,6 +84,14 @@ if (median(strong.map((r) => r.typesThatMatter)) < 6) problems.push('fewer than 
 for (const run of strong) {
   const missing = CARS.filter((c) => c.base > 0 && !run.state.train.some((t) => t.kind === c.kind));
   if (missing.length > 0) problems.push(`strongest train leaves out ${missing.map((c) => c.name).join(', ')}`);
+}
+// A specialty nobody good at the game ever takes is not a choice.
+console.log('\nSpecialties strong players ended with, out of 9 trains (optimizer, hunter, rarely):');
+const strongTrains = ['optimizer', 'hunter', 'rarely'].flatMap((s) => (all[s] ?? []).map((r) => r.state.train));
+for (const [kind, pair] of Object.entries(SPECIALTIES)) {
+  const counts = pair.map((s) => strongTrains.flat().filter((c) => c.specialty === s.id).length);
+  console.log(`${kind.padEnd(12)} ${pair.map((s, i) => `${s.name} ${counts[i] ?? 0}`).join(', ')}`);
+  if (counts.reduce((a, b) => a + b, 0) >= 6 && Math.min(...counts) === 0) problems.push(`${kind}: strong players never choose ${pair[counts.indexOf(0)]?.name ?? ''}`);
 }
 console.log('\nOptimizer train at the end (front first):');
 if (strong[0]) console.log(describeTrain(strong[0].state));

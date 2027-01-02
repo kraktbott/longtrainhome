@@ -2,6 +2,8 @@ import { CAR, CARS, SECRET_PAIRS, type CarKind, type CarSpec, type SecretId } fr
 import { FIND, FIND_TUNING, type FindId, type PassengerId, type TrinketId } from '../content/finds';
 import { NAME_LIMIT } from '../content/looks';
 import { ENCOUNTER_TUNING, ROUTE, SCENERY, type EncounterKind, type RouteKind, type SceneryId } from '../content/routes';
+import { REQUEST, REQUEST_TUNING, REQUESTS, type RequestId, type RequestSpec } from '../content/requests';
+import { SPECIALTIES, SPECIALTY_LEVEL } from '../content/specialties';
 import type { StampId } from '../content/stamps';
 import { TUNING } from '../content/tuning';
 import { WAVE_TUNING } from '../content/waves';
@@ -20,6 +22,8 @@ export interface Car {
   readonly level: number;
   readonly name?: string;
   readonly trinket?: TrinketId;
+  /** The id of the specialty it took, once it is experienced enough. */
+  readonly specialty?: string;
   readonly look?: Look;
   /** The first repaint has been paid for, so changing it is free. */
   readonly painted?: true;
@@ -29,6 +33,8 @@ export interface RouteCard {
   readonly kind: RouteKind;
   readonly scenery: SceneryId;
   readonly encounter: EncounterKind | null;
+  /** Something the next town would like to see on the way. */
+  readonly request: RequestId | null;
 }
 
 export interface Trip {
@@ -38,6 +44,10 @@ export interface Trip {
   readonly encounter: EncounterReport | null;
   /** How many waving passengers have been answered on this trip. */
   readonly greeted: number;
+  /** Seconds of this trip spent with the request met. */
+  readonly served: number;
+  /** The train as it set off, so a request can be packed away afterward. */
+  readonly home: readonly number[];
 }
 
 interface Layout {
@@ -78,6 +88,7 @@ export interface GameState {
     readonly encountersWon: number;
     readonly encountersLost: number;
     readonly bestCharm: number;
+    readonly requestsServed: number;
   };
   /** Wall-clock milliseconds when the train was last seen running. */
   readonly lastSeen: number;
@@ -96,6 +107,10 @@ export type Action =
   | { readonly type: 'buySlot' }
   | { readonly type: 'upgrade'; readonly id: number; readonly count: 1 | 10 | 'max' }
   | { readonly type: 'undo' }
+  /** Takes a specialty, or switches to the other one between trips. */
+  | { readonly type: 'specialize'; readonly id: number; readonly specialty: string }
+  /** Puts these cars back on the train in this order, as they were before a trip. */
+  | { readonly type: 'putBack'; readonly train: readonly number[] }
   /** `route` is a position in `routes`. The gentlest is the default. */
   | { readonly type: 'startTrip'; readonly route?: number }
   | { readonly type: 'reroll' }
@@ -117,10 +132,11 @@ export type Action =
 export type LookPatch = { readonly [K in keyof Look]?: Look[K] | null };
 
 export type GameEvent =
-  | { readonly type: 'layout'; readonly cause: 'place' | 'store' | 'undo' | 'equip' | 'seat'; readonly delta: number }
+  | { readonly type: 'layout'; readonly cause: 'place' | 'store' | 'undo' | 'equip' | 'seat' | 'putBack'; readonly delta: number }
   | { readonly type: 'bought'; readonly car: Car; readonly delta: number; readonly stored: boolean }
   | { readonly type: 'slot'; readonly slots: number }
   | { readonly type: 'upgraded'; readonly id: number; readonly levels: number; readonly delta: number; readonly milestone: number | null }
+  | { readonly type: 'specialized'; readonly id: number; readonly delta: number }
   | { readonly type: 'discovered'; readonly pair: SecretId }
   | { readonly type: 'departed'; readonly route: RouteCard }
   | { readonly type: 'rerolled' }
@@ -131,6 +147,10 @@ export type GameEvent =
   | {
     readonly type: 'arrived'; readonly stop: number; readonly cargo: number; readonly tips: number; readonly unlocked: readonly CarKind[];
     readonly route: RouteKind; readonly find: FindResult; readonly bonus: FindResult | null; readonly encounter: EncounterReport | null;
+    /** How the request went, with the share of the trip it was met and what it paid. */
+    readonly request: { readonly id: RequestId; readonly share: number; readonly coins: number } | null;
+    /** How the train stood when it set off, if it has been rearranged for a request since. */
+    readonly home: readonly number[] | null;
   }
   | { readonly type: 'styled'; readonly ids: readonly number[]; readonly charm: number }
   | { readonly type: 'collected'; readonly find: FindResult }
@@ -144,28 +164,42 @@ export interface Result {
   readonly events: readonly GameEvent[];
 }
 
+const lineup = (cars: readonly Car[]) => cars.map((c) => ({ kind: c.kind, type: CAR[c.kind].type }));
+
+export const requestMet = (train: readonly Car[], id: RequestId): boolean => REQUEST[id].met(lineup(train));
+
+type Owner = Pick<GameState, 'train' | 'storage' | 'slots'>;
+
+/** A request this player has the cars for, and isn't already meeting by accident. */
+function pickRequest(owner: Owner, dice: Dice, old: readonly RouteCard[]): RequestId | null {
+  const owned = lineup([...owner.train, ...owner.storage]);
+  const open = REQUESTS.filter((r) => r.possible(owned, owner.slots) && !old.some((c) => c.request === r.id) && !requestMet(owner.train, r.id));
+  return open.length ? dice.pick(open).id : null;
+}
+
 /** Three cards to choose from. Until the third stop they are all Gentle. No card repeats the one it replaces in `old`. */
-function dealRoutes(stops: number, dice: Dice, old: readonly RouteCard[] = []): RouteCard[] {
+function dealRoutes(stops: number, dice: Dice, owner: Owner, old: readonly RouteCard[] = []): RouteCard[] {
   const places = SCENERY.map((s) => s.id);
   const kinds: readonly RouteKind[] = stops < ENCOUNTER_TUNING.opensAt ? ['gentle', 'gentle', 'gentle'] : ['gentle', 'scenic', 'wild'];
+  const asked = stops >= REQUEST_TUNING.fromStop ? dice.pick([0, 1, 2]) : -1;
   return kinds.map((kind, i) => {
     const scenery = dice.pick(places.filter((p) => p !== old[i]?.scenery));
     places.splice(places.indexOf(scenery), 1);
-    return { kind, scenery, encounter: ROUTE[kind].danger > 0 ? dice.pick(ENCOUNTER_KINDS.filter((e) => e !== old[i]?.encounter)) : null };
+    return { kind, scenery, encounter: ROUTE[kind].danger > 0 ? dice.pick(ENCOUNTER_KINDS.filter((e) => e !== old[i]?.encounter)) : null, request: i === asked ? pickRequest(owner, dice, old) : null };
   });
 }
 
 /** Fresh cards for a save that has none. */
-export function deal(stops: number, seed: number): { readonly routes: readonly RouteCard[]; readonly seed: number } {
+export function deal(stops: number, seed: number, owner: Owner): { readonly routes: readonly RouteCard[]; readonly seed: number } {
   const dice = new Dice(seed);
-  return { routes: dealRoutes(stops, dice), seed: dice.seed };
+  return { routes: dealRoutes(stops, dice, owner), seed: dice.seed };
 }
 
 const ENCOUNTER_KINDS: readonly EncounterKind[] = ['bandits', 'storm', 'moths'];
 
 export function newGame(now: number, seed = 1): GameState {
   const dice = new Dice(seed);
-  const routes = dealRoutes(0, dice);
+  const routes = dealRoutes(0, dice, { train: [], storage: [], slots: TUNING.startSlots });
   return {
     coins: TUNING.startCoins,
     slots: TUNING.startSlots,
@@ -184,7 +218,7 @@ export function newGame(now: number, seed = 1): GameState {
     stamps: [],
     stats: {
       activeSeconds: 0, coinsEarned: 0, bestRate: 0, longestTrain: 0, moves: 0,
-      trips: { gentle: 0, scenic: 0, wild: 0 }, encountersWon: 0, encountersLost: 0, bestCharm: 0,
+      trips: { gentle: 0, scenic: 0, wild: 0 }, encountersWon: 0, encountersLost: 0, bestCharm: 0, requestsServed: 0,
     },
     lastSeen: now,
     history: [],
@@ -236,6 +270,28 @@ export function cargoNow(state: GameState): number {
   const share = !met ? 1 : met.won ? 1 + (met.kind === 'bandits' ? ENCOUNTER_TUNING.banditBonus : 0) : 1 - met.lost;
   return cargoOn(state, trip?.route.kind ?? 'gentle') * share;
 }
+
+/** What a request pays at today's earnings if it is kept up for this share of the trip. */
+export const requestPay = (state: GameState, id: RequestId, share = 1, train: readonly Car[] = state.train): number =>
+  rateOf(state, train) * REQUEST[id].seconds * share;
+
+/** The request being carried, and how it is going. Null without one. */
+export function requestNow(state: GameState): { readonly spec: RequestSpec; readonly met: boolean; readonly share: number; readonly coins: number } | null {
+  const { trip } = state;
+  const id = trip?.route.request;
+  if (!trip || !id) return null;
+  const share = Math.min(1, trip.served / tripLength(state));
+  return { spec: REQUEST[id], met: requestMet(state.train, id), share, coins: requestPay(state, id, share) };
+}
+
+/** True once a car can take a specialty and hasn't. */
+export const canSpecialize = (car: Car): boolean => car.level >= SPECIALTY_LEVEL && !car.specialty && SPECIALTIES[car.kind] !== undefined;
+
+const specialized = (car: Car, specialty: string): Car => ({ ...car, specialty });
+
+/** Change in total coins per second from giving a car this specialty where it stands. */
+export const previewSpecialty = (state: GameState, id: number, specialty: string): number =>
+  rateOf(state, state.train.map((c) => (c.id === id ? specialized(c, specialty) : c))) - rateOf(state);
 
 /** How a route's encounter would go for the train as it stands. Null if nothing happens there. */
 export function scout(state: GameState, route: RouteCard): EncounterReport | null {
@@ -504,6 +560,26 @@ function upgrade(state: GameState, id: number, count: 1 | 10 | 'max'): Result | 
   }]);
 }
 
+function specialize(state: GameState, id: number, specialty: string): Result | null {
+  const car = findCar(state, id);
+  if (!car || car.level < SPECIALTY_LEVEL || car.specialty === specialty || !SPECIALTIES[car.kind]?.some((s) => s.id === specialty)) return null;
+  // The first choice can be made any time. Changing it waits for a stop, so each trip is a small commitment.
+  if (car.specialty && state.trip) return null;
+  const delta = previewSpecialty(state, id, specialty);
+  return settle(everyCar(state, (c) => (c.id === id ? specialized(c, specialty) : c)), [{ type: 'specialized', id, delta }]);
+}
+
+/** Restores an earlier order. Cars bought since keep their place at the back while there is room. */
+function putBack(state: GameState, ids: readonly number[]): Result | null {
+  const all = [...state.train, ...state.storage];
+  const before = ids.flatMap((id) => all.find((c) => c.id === id) ?? []);
+  const added = state.train.filter((c) => !ids.includes(c.id));
+  const train = [...before, ...added].slice(0, state.slots);
+  if (before.length === 0 || (train.length === state.train.length && train.every((c, i) => c === state.train[i]))) return null;
+  return settle({ ...state, train, storage: all.filter((c) => !train.includes(c)), history: remember(state) },
+    [{ type: 'layout', cause: 'putBack', delta: rateOf(state, train) - rateOf(state) }]);
+}
+
 function buySlot(state: GameState): Result | null {
   const cost = slotCost(state.slots);
   // Empty slots earn nothing, so another one can only ever be a mistake.
@@ -515,14 +591,14 @@ function buySlot(state: GameState): Result | null {
 function startTrip(state: GameState, index: number): Result | null {
   const route = state.routes[index];
   if (!route || !canStartTrip(state)) return null;
-  return { state: { ...state, trip: { route, elapsed: 0, encounter: null, greeted: 0 } }, events: [{ type: 'departed', route }] };
+  return { state: { ...state, trip: { route, elapsed: 0, encounter: null, greeted: 0, served: 0, home: route.request ? state.train.map((c) => c.id) : [] } }, events: [{ type: 'departed', route }] };
 }
 
 /** New scenery and encounters, once per trip. Danger and rewards stay the same. */
 function reroll(state: GameState): Result | null {
   if (state.rerolled || state.trip) return null;
   const dice = new Dice(state.seed);
-  return { state: { ...state, routes: dealRoutes(state.stops, dice, state.routes), rerolled: true, seed: dice.seed }, events: [{ type: 'rerolled' }] };
+  return { state: { ...state, routes: dealRoutes(state.stops, dice, state, state.routes), rerolled: true, seed: dice.seed }, events: [{ type: 'rerolled' }] };
 }
 
 const everyCar = (state: GameState, change: (car: Car) => Car): GameState =>
@@ -644,6 +720,8 @@ export function act(state: GameState, action: Action): Result {
       case 'buySlot': return buySlot(state);
       case 'upgrade': return upgrade(state, action.id, action.count);
       case 'undo': return undo(state);
+      case 'specialize': return specialize(state, action.id, action.specialty);
+      case 'putBack': return putBack(state, action.train);
       case 'startTrip': return startTrip(state, action.route ?? 0);
       case 'reroll': return reroll(state);
       case 'equip': return equip(state, action.trinket, action.id);
@@ -692,14 +770,19 @@ export function arrive(state: GameState): Result {
     ...(gift ?? drawn).collection,
     drought: FIND[id].rarity === 'legendary' ? 0 : state.collection.drought + 1,
   };
-  const routes = dealRoutes(stop, dice);
-  const next = earn(state, cargo + tips);
+  const wish = requestNow(state);
+  const request = wish && { id: wish.spec.id, share: wish.share, coins: wish.coins };
+  const home = state.trip?.home ?? [];
+  const moved = home.length !== cars || state.train.some((c, i) => c.id !== home[i]);
+  // Requests are picked as if the train were already put back, so the next one isn't met by accident.
+  const routes = dealRoutes(stop, dice, state);
+  const next = earn(state, cargo + tips + (request?.coins ?? 0));
   return settle({
     ...next,
     stops: stop, trip: null, collection, routes, rerolled: false, seed: dice.seed,
-    stats: { ...next.stats, trips: { ...next.stats.trips, [kind]: next.stats.trips[kind] + 1 } },
+    stats: { ...next.stats, trips: { ...next.stats.trips, [kind]: next.stats.trips[kind] + 1 }, requestsServed: next.stats.requestsServed + ((request?.share ?? 0) >= REQUEST_TUNING.servedShare ? 1 : 0) },
   }, [{
-    type: 'arrived', stop, cargo, tips, route: kind, find: drawn.result, bonus: gift?.result ?? null, encounter: met,
+    type: 'arrived', stop, cargo, tips, route: kind, find: drawn.result, bonus: gift?.result ?? null, encounter: met, request, home: request && moved ? home : null,
     unlocked: CARS.filter((c) => c.unlockStop === stop).map((c) => c.kind),
   }]);
 }
@@ -727,7 +810,9 @@ export function tick(state: GameState, seconds: number, now: number): Result {
   next = { ...next, lastSeen: now, stats: { ...next.stats, activeSeconds: next.stats.activeSeconds + seconds } };
   if (next.trip) {
     const length = tripLength(next);
-    const trip = { ...next.trip, elapsed: next.trip.elapsed + seconds };
+    const { request } = next.trip.route;
+    const counted = request && requestMet(next.train, request) ? Math.min(seconds, length - next.trip.elapsed) : 0;
+    const trip = { ...next.trip, elapsed: next.trip.elapsed + seconds, served: next.trip.served + Math.max(0, counted) };
     next = { ...next, trip };
     const begins = length * ENCOUNTER_TUNING.at;
     if (!trip.encounter && trip.elapsed - seconds < begins && trip.elapsed >= begins) {

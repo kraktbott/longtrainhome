@@ -31,6 +31,8 @@ const MET: Readonly<Record<StampId, (s: GameState) => boolean>> = {
   cabin: (s) => aboard(s).length >= N.cabin,
   guarded: (s) => s.stats.encountersWon >= N.guarded,
   wild: (s) => s.stats.trips.wild >= N.wild,
+  served: (s) => s.stats.requestsServed >= N.served,
+  talents: (s) => s.train.filter((c) => c.specialty).length >= N.talents,
   stop10: (s) => s.stops >= N.stops,
   gate: (s) => s.goalReached,
   postcard: () => false,

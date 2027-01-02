@@ -57,9 +57,9 @@ function DevPanel() {
         <button onClick={() => set(arrive(game).state)}>+1 stop</button>
         <button onClick={() => set({ ...game, collection: { ...game.collection, stardust: game.collection.stardust + 100, found: Object.fromEntries(FINDS.map((f) => [f.id, 1])) } })}>All finds</button>
         {(['bandits', 'storm', 'moths'] as EncounterKind[]).map((kind) => (
-          <button key={kind} onClick={() => set({ ...game, trip: { route: { kind: 'scenic', scenery: 'windmills', encounter: kind }, elapsed: 88, encounter: null, greeted: 1 } })}>Meet {kind}</button>
+          <button key={kind} onClick={() => set({ ...game, trip: { route: { kind: 'scenic', scenery: 'windmills', encounter: kind, request: null }, elapsed: 88, encounter: null, greeted: 1, served: 0, home: [] } })}>Meet {kind}</button>
         ))}
-        <button onClick={() => set({ ...game, trip: { route: { kind: 'gentle', scenery: 'orchard', encounter: null }, elapsed: 32, encounter: null, greeted: 0 }, stops: Math.max(4, game.stops) })}>Someone waves</button>
+        <button onClick={() => set({ ...game, trip: { route: { kind: 'gentle', scenery: 'orchard', encounter: null, request: null }, elapsed: 32, encounter: null, greeted: 0, served: 0, home: [] }, stops: Math.max(4, game.stops) })}>Someone waves</button>
         <button onClick={() => set({ ...game, stops: 30, trip: null, goalReached: false, coins: TUNING.regionGoalCoins })}>Reach the gate</button>
         <button onClick={() => { session.scene.clock += 90; }}>Later in the day</button>
         <button onClick={() => set({ ...game, slots: Math.min(TUNING.maxSlots, game.slots + 1) })}>+1 slot</button>
